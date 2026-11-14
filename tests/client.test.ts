@@ -138,4 +138,114 @@ describe("ScreenerClient", () => {
       stubbed.mock.restore();
     });
   });
+
+  describe("new endpoints (chart, schedule, runQuery, searchCompanies, login)", () => {
+    it("getCompanyChart fetches chart datasets using companyId", async () => {
+      const c = new ScreenerClient({ minIntervalMs: 0 });
+      const stub = mock.method(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (c as any).http,
+        "get",
+        async () => ({
+          data: {
+            datasets: [
+              { metric: "Price", label: "Price on NSE", values: [["2025-01-01", 3500]] },
+            ],
+          },
+        }),
+      );
+      const res = await c.getCompanyChart("TCS", { companyId: 3365, days: 30 });
+      assert.equal(res.data.companyId, 3365);
+      assert.equal(res.data.datasets[0].metric, "Price");
+      assert.equal(res.data.datasets[0].values[0][1], 3500);
+      stub.mock.restore();
+    });
+
+    it("getSchedule fetches line-item schedule", async () => {
+      const c = new ScreenerClient({ minIntervalMs: 0 });
+      const stub = mock.method(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (c as any).http,
+        "get",
+        async () => ({
+          data: { "Domestic Sales": { "Mar 2024": "1000" } },
+        }),
+      );
+      const res = await c.getSchedule("TCS", {
+        companyId: 3365,
+        parent: "Sales",
+        section: "profit-loss",
+      });
+      assert.equal(res.data.table["Domestic Sales"]["Mar 2024"], "1000");
+      stub.mock.restore();
+    });
+
+    it("runQuery parses formula screen results", async () => {
+      const c = new ScreenerClient({ minIntervalMs: 0 });
+      const stub = mock.method(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (c as any).http,
+        "get",
+        async () => ({
+          data: `
+            <div data-page-results="true">
+              <table>
+                <thead><tr><th>Name</th><th>CMP</th></tr></thead>
+                <tbody><tr><td>TCS</td><td>3500</td></tr></tbody>
+              </table>
+            </div>
+          `,
+        }),
+      );
+      const res = await c.runQuery("Market Capitalization > 500");
+      assert.equal(res.data.totalResults, 1);
+      assert.equal(res.data.rows[0]["Name"], "TCS");
+      stub.mock.restore();
+    });
+
+    it("searchCompanies caches JSON responses via fetchJson", async () => {
+      const c = new ScreenerClient({ minIntervalMs: 0 });
+      const stub = mock.method(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (c as any).http,
+        "get",
+        async () => ({
+          data: [{ id: 1, name: "Tata Consultancy Services Ltd", url: "/company/TCS/consolidated/" }],
+        }),
+      );
+      const first = await c.searchCompanies("TCS");
+      const second = await c.searchCompanies("TCS");
+      assert.equal(first.data[0].symbol, "TCS");
+      assert.equal(second.data[0].symbol, "TCS");
+      assert.equal(stub.mock.callCount(), 1);
+      stub.mock.restore();
+    });
+
+    it("login stores sessionid and csrftoken cookies", async () => {
+      const c = new ScreenerClient({ minIntervalMs: 0 });
+      const getStub = mock.method(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (c as any).http,
+        "get",
+        async () => ({
+          data: '<input type="hidden" name="csrfmiddlewaretoken" value="csrf123" />',
+          headers: { "set-cookie": ["csrftoken=csrf123; Path=/"] },
+        }),
+      );
+      const postStub = mock.method(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (c as any).http,
+        "post",
+        async () => ({
+          data: "",
+          headers: { "set-cookie": ["sessionid=sess999; Path=/; HttpOnly"] },
+        }),
+      );
+      await c.login("user@example.com", "secret");
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      assert.equal((c as any).http.defaults.headers.common["Cookie"], "sessionid=sess999; csrftoken=csrf123");
+      getStub.mock.restore();
+      postStub.mock.restore();
+    });
+  });
 });

@@ -11,6 +11,10 @@
       "types": "./lib/index.d.ts"
     }
   },
+  "bin": {
+    "screener-india": "./lib/cli.js",
+    "screener-india-mcp": "./lib/mcp.js"
+  },
   "files": [
     "lib/**/*"
   ],

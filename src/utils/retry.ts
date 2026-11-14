@@ -8,7 +8,7 @@ export async function retryWithBackoff<T>(fn: () => Promise<T>, maxRetries: numb
     } catch (err) {
       lastError = err;
       if (!shouldRetry(err) || attempt === maxRetries) break;
-      const delay = Math.pow(2, attempt) * 1000; // 1s, 2s, 4s…
+      const delay = computeDelayMs(err, attempt);
       await sleep(delay);
     }
   }
@@ -23,6 +23,30 @@ function shouldRetry(err: unknown): boolean {
     return !status || status === 429 || status >= 500;
   }
   return true; // network error
+}
+
+function computeDelayMs(err: unknown, attempt: number): number {
+  const retryAfterMs = parseRetryAfterMs(err);
+  if (retryAfterMs !== undefined) return retryAfterMs;
+  const base = Math.pow(2, attempt) * 1000; // 1s, 2s, 4s…
+  const jitter = Math.floor(Math.random() * 250);
+  return base + jitter;
+}
+
+function parseRetryAfterMs(err: unknown): number | undefined {
+  if (!axios.isAxiosError(err)) return undefined;
+  const header = err.response?.headers?.["retry-after"];
+  if (!header) return undefined;
+  const raw = Array.isArray(header) ? header[0] : String(header);
+  const seconds = Number(raw);
+  if (Number.isFinite(seconds) && seconds >= 0) {
+    return Math.ceil(seconds * 1000);
+  }
+  const dateMs = Date.parse(raw);
+  if (!Number.isNaN(dateMs)) {
+    return Math.max(0, dateMs - Date.now());
+  }
+  return undefined;
 }
 
 function sleep(ms: number): Promise<void> {

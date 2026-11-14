@@ -6,6 +6,7 @@ import type {
   AnalysisData,
   DocumentLink,
   PeerRow,
+  GrowthSummary,
 } from "../types.js";
 
 export function parseHtml(html: string): HTMLElement {
@@ -122,9 +123,11 @@ export function parsePeers(root: HTMLElement): PeerRow[] {
 
 export function parseSectorLinks(
   root: HTMLElement,
+  baseUrl = "https://www.screener.in",
 ): Array<{ name: string; slug: string; url: string }> {
   // Screener.in uses deep hierarchical paths: /market/IN02/IN0201/IN020101/IN020101002/
   // We extract the full path after /market/ as the slug so getSectorData can use it directly.
+  const normalizedBase = baseUrl.replace(/\/$/, "");
   const links = root.querySelectorAll("a[href*='/market/']");
   const seen = new Set<string>();
   const result: Array<{ name: string; slug: string; url: string }> = [];
@@ -141,7 +144,7 @@ export function parseSectorLinks(
     result.push({
       name,
       slug,
-      url: href.startsWith("http") ? href : `https://www.screener.in${href}`,
+      url: href.startsWith("http") ? href : `${normalizedBase}${href}`,
     });
   });
 
@@ -206,13 +209,17 @@ export function parsePagination(root: HTMLElement): {
   return { currentPage: 1, totalPages: maxPage };
 }
 
-export function parseScreenItems(root: HTMLElement): Array<{
+export function parseScreenItems(
+  root: HTMLElement,
+  baseUrl = "https://www.screener.in",
+): Array<{
   id: number;
   slug: string;
   title: string;
   description: string;
   url: string;
 }> {
+  const normalizedBase = baseUrl.replace(/\/$/, "");
   const items: ReturnType<typeof parseScreenItems> = [];
 
   // Screener.in puts title + description inside the same anchor, separated by \n
@@ -239,7 +246,7 @@ export function parseScreenItems(root: HTMLElement): Array<{
       slug: match[2],
       title,
       description,
-      url: href.startsWith("http") ? href : `https://www.screener.in${href}`,
+      url: href.startsWith("http") ? href : `${normalizedBase}${href}`,
     });
   });
 
@@ -251,4 +258,48 @@ export function parseSectionIds(root: HTMLElement): string[] {
     .querySelectorAll("section[id]")
     .map((s) => s.getAttribute("id") ?? "")
     .filter(Boolean);
+}
+
+export function parseCompanyId(root: HTMLElement): number | undefined {
+  const el = root.querySelector("[data-company-id]");
+  const raw = el?.getAttribute("data-company-id")?.trim();
+  if (!raw) return undefined;
+  const id = Number(raw);
+  return Number.isInteger(id) && id > 0 ? id : undefined;
+}
+
+export function parseGrowthSummary(root: HTMLElement): GrowthSummary | undefined {
+  const tables = root.querySelectorAll("section#profit-loss table.ranges-table");
+  if (tables.length === 0) return undefined;
+
+  const summary: GrowthSummary = {};
+
+  for (const table of tables) {
+    const heading = normalizeCell(
+      table.querySelector("th")?.text ?? "",
+    ).toLowerCase();
+    const values: Record<string, string> = {};
+
+    table.querySelectorAll("tbody tr, tr").forEach((tr) => {
+      const cells = tr.querySelectorAll("td");
+      if (cells.length < 2) return;
+      const period = normalizeCell(cells[0].text).replace(/:$/, "");
+      const val = normalizeCell(cells[1].text);
+      if (period) values[period] = val;
+    });
+
+    if (Object.keys(values).length === 0) continue;
+
+    if (heading.includes("sales growth")) {
+      summary.compoundedSalesGrowth = values;
+    } else if (heading.includes("profit growth")) {
+      summary.compoundedProfitGrowth = values;
+    } else if (heading.includes("price cagr")) {
+      summary.stockPriceCagr = values;
+    } else if (heading.includes("return on equity")) {
+      summary.returnOnEquity = values;
+    }
+  }
+
+  return Object.keys(summary).length > 0 ? summary : undefined;
 }

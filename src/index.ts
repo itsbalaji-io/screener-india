@@ -1,4 +1,6 @@
 export { ScreenerClient } from "./client.js";
+export { parseIndianNumber, enrichTopRatios } from "./utils/numbers.js";
+export { getMetric, toTimeSeries, toCsv } from "./utils/table.js";
 export type {
   ClientConfig,
   CompanyMode,
@@ -7,11 +9,22 @@ export type {
   CompanyRaw,
   CompanySummary,
   TopRatio,
+  NumericTopRatio,
+  ParsedNumber,
+  TimeSeriesPoint,
   FinancialTable,
   TableRow,
   AnalysisData,
   DocumentLink,
   PeerRow,
+  GrowthMetric,
+  GrowthSummary,
+  ChartMetric,
+  ChartOptions,
+  ChartDataset,
+  ChartData,
+  ScheduleOptions,
+  ScheduleData,
   SectorItem,
   SectorData,
   SectorDataOptions,
@@ -19,6 +32,8 @@ export type {
   ScreenDetails,
   ScreenDetailsOptions,
   ListScreensOptions,
+  QueryScreenOptions,
+  QueryScreenResult,
   SearchResult,
   ApiResponse,
   Meta,

@@ -11,6 +11,8 @@ import {
   parseScreenItems,
   parsePagination,
   parseDataTable,
+  parseCompanyId,
+  parseGrowthSummary,
 } from "../src/utils/parser.js";
 
 // ─── fixtures ────────────────────────────────────────────────────────────────
@@ -268,5 +270,41 @@ describe("parseDataTable", () => {
     const { columns, rows } = parseDataTable(root);
     assert.deepEqual(columns, []);
     assert.deepEqual(rows, []);
+  });
+});
+
+describe("parseCompanyId & parseGrowthSummary", () => {
+  it("extracts data-company-id when present", () => {
+    const root = parseHtml('<div id="company-info" data-company-id="3365"></div>');
+    assert.equal(parseCompanyId(root), 3365);
+  });
+
+  it("extracts compounded growth summary tables from #profit-loss", () => {
+    const root = parseHtml(`
+      <section id="profit-loss">
+        <table class="ranges-table">
+          <tr><th colspan="2">Compounded Sales Growth</th></tr>
+          <tr><td>10 Years:</td><td>12%</td></tr>
+          <tr><td>5 Years:</td><td>14%</td></tr>
+        </table>
+        <table class="ranges-table">
+          <tr><th colspan="2">Return on Equity</th></tr>
+          <tr><td>TTM:</td><td>48%</td></tr>
+        </table>
+      </section>
+    `);
+    const summary = parseGrowthSummary(root);
+    assert.deepEqual(summary, {
+      compoundedSalesGrowth: { "10 Years": "12%", "5 Years": "14%" },
+      returnOnEquity: { TTM: "48%" },
+    });
+  });
+
+  it("respects custom baseUrl in parseSectorLinks and parseScreenItems", () => {
+    const sectors = parseSectorLinks(parseHtml(SECTOR_HTML), "https://mirror.example.com");
+    assert.equal(sectors[0].url, "https://mirror.example.com/market/automobile/");
+
+    const screens = parseScreenItems(parseHtml(SCREEN_HTML), "https://mirror.example.com");
+    assert.equal(screens[0].url, "https://mirror.example.com/screens/4/most-profitable-companies/");
   });
 });

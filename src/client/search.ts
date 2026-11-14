@@ -1,5 +1,4 @@
 import type { SearchResult, ApiResponse } from "../types.js";
-import { retryWithBackoff } from "../utils/retry.js";
 import { ScreenClient } from "./screens.js";
 
 export abstract class SearchClient extends ScreenClient {
@@ -9,16 +8,13 @@ export abstract class SearchClient extends ScreenClient {
    */
   async searchCompanies(query: string, limit = 10): Promise<ApiResponse<SearchResult[]>> {
     const apiUrl = `${this.config.baseUrl}/api/company/search/?q=${encodeURIComponent(query)}&limit=${limit}`;
-    await this.throttle.wait("search");
+    const items = await this.fetchJson<Array<{ id: number; name: string; url: string }>>(
+      apiUrl,
+      "search",
+    );
 
-    const res = await retryWithBackoff(async () => {
-      return this.http.get<Array<{ id: number; name: string; url: string }>>(apiUrl, {
-        headers: { Accept: "application/json" },
-      });
-    }, this.config.maxRetries);
-
-    const items = Array.isArray(res.data) ? res.data : [];
-    const results: SearchResult[] = items.slice(0, limit).map((item) => {
+    const list = Array.isArray(items) ? items : [];
+    const results: SearchResult[] = list.slice(0, limit).map((item) => {
       const match = item.url?.match(/\/company\/([^/]+)\//);
       const symbol = match?.[1] ?? item.name;
       return {

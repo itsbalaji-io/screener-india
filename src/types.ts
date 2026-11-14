@@ -16,13 +16,15 @@ export interface ClientConfig {
   baseUrl?: string;
   /** Cache TTL in milliseconds (default: 300_000 = 5 min) */
   cacheTtlMs?: number;
+  /** Maximum number of cached responses in LRU store (default: 500) */
+  cacheMaxEntries?: number;
   /** Minimum gap between requests in ms (default: 200) */
   minIntervalMs?: number;
   /** Max retries on 429/5xx (default: 2) */
   maxRetries?: number;
   /** Request timeout in ms (default: 20_000) */
   timeoutMs?: number;
-  /** Optional proxy URL (http/https/socks) */
+  /** Optional HTTP/HTTPS proxy URL (e.g. http://user:pass@host:port) */
   proxyUrl?: string;
   /**
    * Session cookie string from a logged-in screener.in browser session.
@@ -51,6 +53,25 @@ export interface ApiResponse<T> {
   data: T;
   meta: Meta;
   warnings: string[];
+}
+
+// --------------- numbers & tables ---------------
+
+export interface ParsedNumber {
+  value: number;
+  unit?: string;
+  raw: string;
+}
+
+export interface NumericTopRatio extends TopRatio {
+  numericValue: number | null;
+  unit?: string;
+}
+
+export interface TimeSeriesPoint {
+  period: string;
+  value: number | null;
+  raw: string;
 }
 
 // --------------- company ---------------
@@ -85,7 +106,20 @@ export interface DocumentLink {
   url: string;
 }
 
+export interface GrowthMetric {
+  label: string;
+  values: Record<string, string>;
+}
+
+export interface GrowthSummary {
+  compoundedSalesGrowth?: Record<string, string>;
+  compoundedProfitGrowth?: Record<string, string>;
+  stockPriceCagr?: Record<string, string>;
+  returnOnEquity?: Record<string, string>;
+}
+
 export interface CompanyData {
+  companyId?: number;
   name: string;
   symbol: string;
   mode: CompanyMode;
@@ -96,6 +130,7 @@ export interface CompanyData {
   cashFlow?: FinancialTable;
   ratios?: FinancialTable;
   shareholding?: FinancialTable;
+  growthSummary?: GrowthSummary;
   documents?: DocumentLink[];
   analysis?: AnalysisData;
   peers?: PeerRow[];
@@ -117,6 +152,52 @@ export interface CompanySummary {
   dividendYield?: string;
 }
 
+// --------------- charts & schedules ---------------
+
+export type ChartMetric = "Price" | "DMA50" | "DMA200" | "Volume" | "PE" | "Market Cap to Sales";
+
+export interface ChartOptions {
+  /** Screener.in numeric company ID (auto-resolved from company page if omitted) */
+  companyId?: number;
+  /** Metrics to request (default: ["Price", "DMA50", "DMA200", "Volume"]) */
+  metrics?: ChartMetric[] | string;
+  /** Number of days of history (default: 365; use "max" for full history) */
+  days?: number | "max";
+  /** Company mode used when resolving companyId (default: "consolidated") */
+  mode?: CompanyMode;
+}
+
+export interface ChartDataset {
+  metric: string;
+  label: string;
+  values: Array<[string, number | null]>;
+}
+
+export interface ChartData {
+  symbol: string;
+  companyId: number;
+  datasets: ChartDataset[];
+}
+
+export interface ScheduleOptions {
+  /** Line item parent name, e.g. "Sales", "Expenses", "Borrowings" */
+  parent: string;
+  /** Section ID, e.g. "profit-loss" | "balance-sheet" | "quarters" | "cash-flow" */
+  section: "profit-loss" | "balance-sheet" | "quarters" | "cash-flow" | string;
+  /** Screener.in numeric company ID (auto-resolved if omitted) */
+  companyId?: number;
+  /** Consolidated vs standalone (default: "consolidated") */
+  mode?: CompanyMode;
+}
+
+export interface ScheduleData {
+  symbol: string;
+  companyId: number;
+  parent: string;
+  section: string;
+  table: Record<string, Record<string, string>>;
+}
+
 // --------------- sectors ---------------
 
 export interface SectorItem {
@@ -134,7 +215,7 @@ export interface SectorData {
   totalResults: number;
 }
 
-// --------------- screens ---------------
+// --------------- screens & queries ---------------
 
 export interface ScreenItem {
   id: number;
@@ -153,6 +234,23 @@ export interface ScreenDetails {
   rows: TableRow[];
   page: number;
   totalPages: number;
+}
+
+export interface QueryScreenOptions {
+  page?: number;
+  limit?: number;
+  includeAllPages?: boolean;
+  sort?: string;
+  order?: "asc" | "desc";
+}
+
+export interface QueryScreenResult {
+  query: string;
+  columns: string[];
+  rows: TableRow[];
+  page: number;
+  totalPages: number;
+  totalResults: number;
 }
 
 // --------------- search ---------------

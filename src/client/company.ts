@@ -4,6 +4,11 @@ import type {
   CompanyData,
   CompanyRaw,
   CompanySummary,
+  ChartOptions,
+  ChartData,
+  ChartDataset,
+  ScheduleOptions,
+  ScheduleData,
   ApiResponse,
 } from "../types.js";
 import {
@@ -15,6 +20,8 @@ import {
   parseDocuments,
   parsePeers,
   parseSectionIds,
+  parseCompanyId,
+  parseGrowthSummary,
 } from "../utils/parser.js";
 import { BaseClient } from "./base.js";
 
@@ -32,6 +39,7 @@ export abstract class CompanyClient extends BaseClient {
     const warnings: string[] = [];
 
     const data: CompanyData = {
+      companyId: parseCompanyId(root),
       name: parseTitle(root),
       symbol: symbol.toUpperCase(),
       mode,
@@ -42,6 +50,7 @@ export abstract class CompanyClient extends BaseClient {
       cashFlow: parseTable(root.querySelector("section#cash-flow")),
       ratios: parseTable(root.querySelector("section#ratios")),
       shareholding: parseTable(root.querySelector("section#shareholding")),
+      growthSummary: parseGrowthSummary(root),
       documents: parseDocuments(root),
       analysis: parseAnalysis(root),
       peers: parsePeers(root),
@@ -159,5 +168,84 @@ export abstract class CompanyClient extends BaseClient {
       meta: this.meta(`${this.config.baseUrl}/company/`),
       warnings,
     };
+  }
+
+  /**
+   * Fetch historical chart datasets (Price, DMA50, DMA200, Volume, PE, etc.) for a company.
+   */
+  async getCompanyChart(
+    symbol: string,
+    options: ChartOptions = {},
+  ): Promise<ApiResponse<ChartData>> {
+    const {
+      metrics = ["Price", "DMA50", "DMA200", "Volume"],
+      days = 365,
+      mode = "consolidated",
+    } = options;
+
+    const companyId = options.companyId ?? (await this.resolveCompanyId(symbol, mode));
+    const q = Array.isArray(metrics) ? metrics.join("-") : metrics;
+    const url = `${this.config.baseUrl}/api/company/${companyId}/chart/?q=${encodeURIComponent(q)}&days=${encodeURIComponent(String(days))}&consolidated=${mode === "consolidated" ? "true" : "false"}`;
+
+    const raw = await this.fetchJson<{
+      datasets?: Array<{
+        metric?: string;
+        label?: string;
+        values?: Array<[string, number | null]>;
+      }>;
+    }>(url, "chart");
+
+    const datasets: ChartDataset[] = (raw.datasets ?? []).map((ds) => ({
+      metric: ds.metric ?? "",
+      label: ds.label ?? ds.metric ?? "",
+      values: Array.isArray(ds.values) ? ds.values : [],
+    }));
+
+    return {
+      data: { symbol: symbol.toUpperCase(), companyId, datasets },
+      meta: this.meta(url),
+      warnings: datasets.length === 0 ? ["No chart datasets returned"] : [],
+    };
+  }
+
+  /**
+   * Fetch expandable financial schedule breakdown for a line item (e.g. Sales, Expenses, Borrowings).
+   */
+  async getSchedule(
+    symbol: string,
+    options: ScheduleOptions,
+  ): Promise<ApiResponse<ScheduleData>> {
+    const { parent, section, mode = "consolidated" } = options;
+    const companyId = options.companyId ?? (await this.resolveCompanyId(symbol, mode));
+    const params = new URLSearchParams({
+      parent,
+      section,
+      ...(mode === "consolidated" ? { consolidated: "" } : {}),
+    });
+    const url = `${this.config.baseUrl}/api/company/${companyId}/schedules/?${params.toString()}`;
+
+    const table = await this.fetchJson<Record<string, Record<string, string>>>(url, "schedule");
+
+    return {
+      data: {
+        symbol: symbol.toUpperCase(),
+        companyId,
+        parent,
+        section,
+        table: table ?? {},
+      },
+      meta: this.meta(url),
+      warnings: [],
+    };
+  }
+
+  private async resolveCompanyId(symbol: string, mode: CompanyMode): Promise<number> {
+    const url = this.companyUrl(symbol, mode);
+    const html = await this.fetchHtml(url, "company");
+    const id = parseCompanyId(parseHtml(html));
+    if (!id) {
+      throw new Error(`COMPANY_ID_NOT_FOUND: Could not find data-company-id for ${symbol}`);
+    }
+    return id;
   }
 }

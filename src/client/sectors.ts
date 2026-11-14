@@ -10,7 +10,7 @@ export abstract class SectorClient extends CompanyClient {
     const url = `${this.config.baseUrl}/market/`;
     const html = await this.fetchHtml(url, "sector");
     const root = parseHtml(html);
-    const sectors = parseSectorLinks(root);
+    const sectors = parseSectorLinks(root, this.config.baseUrl);
 
     return { data: sectors, meta: this.meta(url), warnings: [] };
   }
