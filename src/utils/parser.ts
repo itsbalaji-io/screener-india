@@ -14,10 +14,12 @@ export function parseHtml(html: string): HTMLElement {
 }
 
 export function parseTitle(root: HTMLElement): string {
+  const h1 = root.querySelector("h1")?.text.replace(/\s+/g, " ").trim();
+  if (h1) return h1;
   const titleTag = root.querySelector("title");
   if (!titleTag) return "";
-  // e.g. "Reliance Industries - Balance Sheet, Annual Report, ..."
-  return titleTag.text.split("|")[0].split("-")[0].trim();
+  // e.g. "Reliance Industries | Balance Sheet, Annual Report, ..."
+  return titleTag.text.split("|")[0].trim();
 }
 
 export function parseTopRatios(root: HTMLElement): TopRatio[] {
@@ -42,8 +44,9 @@ export function parseTable(section: HTMLElement | null): FinancialTable | undefi
 
   const headerRow = table.querySelector("thead tr") ?? table.querySelector("tr");
   if (headerRow) {
-    headerRow.querySelectorAll("th, td").forEach((cell) => {
-      headers.push(cell.text.trim());
+    headerRow.querySelectorAll("th, td").forEach((cell, i) => {
+      const text = cell.text.replace(/\s+/g, " ").trim();
+      headers.push(text || `col_${i}`);
     });
   }
 

@@ -136,7 +136,15 @@ export abstract class BaseClient {
       if (finalUrl.includes("/register") || finalUrl.includes("/login")) {
         throw new Error(`LOGIN_REQUIRED: ${url} requires a screener.in account`);
       }
-      return res.data as string;
+      const htmlStr = String(res.data ?? "");
+      if (
+        !htmlStr.trim() ||
+        htmlStr.includes("cf-browser-verification") ||
+        htmlStr.includes("<title>Just a moment...</title>")
+      ) {
+        throw new Error(`BOT_CHALLENGE: Screener.in returned a challenge or empty page for ${url}`);
+      }
+      return htmlStr;
     }, this.config.maxRetries);
 
     this.cache.set(key, html);

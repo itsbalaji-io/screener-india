@@ -1,0 +1,12 @@
+services:
+  screener-india:
+    build: .
+    container_name: screener-india
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3002:3002"
+    environment:
+      - PORT=3002
+      - SCREENER_COOKIES=${SCREENER_COOKIES:-}
+      - SCREENER_CACHE_TTL_MS=${SCREENER_CACHE_TTL_MS:-300000}
+      - SCREENER_MIN_INTERVAL_MS=${SCREENER_MIN_INTERVAL_MS:-250}

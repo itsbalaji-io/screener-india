@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import readline from "node:readline";
 import { ScreenerClient } from "./client.js";
-import type { CompanyMode, CompanyTab } from "./types.js";
+import type { ChartOptions, CompanyMode, CompanyTab } from "./types.js";
 
 interface JsonRpcRequest {
   jsonrpc?: string;
@@ -104,6 +104,59 @@ const TOOLS = [
       required: ["sector"],
     },
   },
+  {
+    name: "get_company_chart",
+    description: "Fetch historical chart datasets (Price, DMA50, DMA200, Volume, PE) for an Indian stock",
+    inputSchema: {
+      type: "object",
+      properties: {
+        symbol: { type: "string" },
+        metrics: { type: "array", items: { type: "string" }, default: ["Price", "DMA50", "DMA200", "Volume"] },
+        days: { type: "number", default: 365 },
+        mode: { type: "string", enum: ["consolidated", "default"], default: "consolidated" },
+      },
+      required: ["symbol"],
+    },
+  },
+  {
+    name: "get_schedule",
+    description: "Fetch expandable financial schedule breakdown for a line item (e.g. Sales, Expenses, Borrowings)",
+    inputSchema: {
+      type: "object",
+      properties: {
+        symbol: { type: "string" },
+        parent: { type: "string", description: "Line item name (e.g. Sales, Expenses, Borrowings)" },
+        section: { type: "string", enum: ["quarters", "profit-loss", "balance-sheet", "cash-flow"] },
+        mode: { type: "string", enum: ["consolidated", "default"], default: "consolidated" },
+      },
+      required: ["symbol", "parent", "section"],
+    },
+  },
+  {
+    name: "list_screens",
+    description: "List public stock screens on Screener.in",
+    inputSchema: {
+      type: "object",
+      properties: {
+        page: { type: "number", default: 1 },
+        q: { type: "string", description: "Optional filter query" },
+      },
+    },
+  },
+  {
+    name: "get_screen_details",
+    description: "Fetch companies matching a specific Screener.in screen ID and slug",
+    inputSchema: {
+      type: "object",
+      properties: {
+        screenId: { type: "number" },
+        slug: { type: "string" },
+        page: { type: "number", default: 1 },
+        limit: { type: "number", default: 50 },
+      },
+      required: ["screenId", "slug"],
+    },
+  },
 ];
 
 const client = new ScreenerClient({ cookies: process.env.SCREENER_COOKIES });
@@ -134,6 +187,28 @@ async function handleToolCall(name: string, args: Record<string, unknown>): Prom
       return client.listSectors();
     case "get_sector_data":
       return client.getSectorData(String(args.sector), {
+        page: Number(args.page ?? 1),
+        limit: Number(args.limit ?? 50),
+      });
+    case "get_company_chart":
+      return client.getCompanyChart(String(args.symbol), {
+        metrics: Array.isArray(args.metrics) ? (args.metrics.map(String) as ChartOptions["metrics"]) : undefined,
+        days: args.days !== undefined ? Number(args.days) : undefined,
+        mode: (args.mode as CompanyMode) ?? "consolidated",
+      });
+    case "get_schedule":
+      return client.getSchedule(String(args.symbol), {
+        parent: String(args.parent),
+        section: String(args.section) as "quarters" | "profit-loss" | "balance-sheet" | "cash-flow",
+        mode: (args.mode as CompanyMode) ?? "consolidated",
+      });
+    case "list_screens":
+      return client.listScreens({
+        page: Number(args.page ?? 1),
+        q: args.q ? String(args.q) : undefined,
+      });
+    case "get_screen_details":
+      return client.getScreenDetails(Number(args.screenId), String(args.slug), {
         page: Number(args.page ?? 1),
         limit: Number(args.limit ?? 50),
       });

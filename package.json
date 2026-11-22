@@ -13,7 +13,8 @@
   },
   "bin": {
     "screener-india": "./lib/cli.js",
-    "screener-india-mcp": "./lib/mcp.js"
+    "screener-india-mcp": "./lib/mcp.js",
+    "screener-india-server": "./lib/server.js"
   },
   "files": [
     "lib/**/*"
@@ -21,6 +22,7 @@
   "scripts": {
     "clean": "rimraf lib",
     "build": "tsc --project tsconfig.build.json",
+    "start:server": "node lib/server.js",
     "prepack": "npm run clean && npm run build",
     "test": "node --import tsx/esm --test tests/**/*.test.ts",
     "test:coverage": "node --import tsx/esm --experimental-test-coverage --test tests/**/*.test.ts",
@@ -62,12 +64,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/sahiljani/screener-india.git"
+    "url": "git+https://github.com/itsbalaji-io/screener-india.git"
   },
   "bugs": {
-    "url": "https://github.com/sahiljani/screener-india/issues"
+    "url": "https://github.com/itsbalaji-io/screener-india/issues"
   },
-  "homepage": "https://github.com/sahiljani/screener-india#readme",
+  "homepage": "https://github.com/itsbalaji-io/screener-india#readme",
   "engines": {
     "node": ">=22"
   },

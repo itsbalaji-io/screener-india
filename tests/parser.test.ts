@@ -175,6 +175,22 @@ describe("parseTable", () => {
     const section = root.querySelector("section#empty");
     assert.equal(parseTable(section), undefined);
   });
+
+  it("handles empty leading header cells without dropping column keys", () => {
+    const root = parseHtml(
+      "<section id='pl'><table><thead><tr><th></th><th>Mar 2024</th></tr></thead><tbody><tr><td>Sales</td><td>100</td></tr></tbody></table></section>",
+    );
+    const table = parseTable(root.querySelector("section#pl"));
+    assert.ok(table);
+    assert.deepEqual(table.headers, ["col_0", "Mar 2024"]);
+    assert.equal(table.rows[0]["col_0"], "Sales");
+    assert.equal(table.rows[0]["Mar 2024"], "100");
+  });
+
+  it("preserves hyphenated company names from h1", () => {
+    const root = parseHtml("<html><head><title>A-1 Acid Ltd | Screener</title></head><body><h1>A-1 Acid Ltd</h1></body></html>");
+    assert.equal(parseTitle(root), "A-1 Acid Ltd");
+  });
 });
 
 describe("parseAnalysis", () => {

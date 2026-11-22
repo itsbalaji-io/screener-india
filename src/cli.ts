@@ -1,17 +1,21 @@
 #!/usr/bin/env node
 /* eslint-disable no-console */
 import { ScreenerClient } from "./client.js";
-import type { CompanyMode, CompanyTab } from "./types.js";
+import type { ChartOptions, CompanyMode, CompanyTab } from "./types.js";
 
 function printHelp(): void {
   console.log(`screener-india CLI
 
 Usage:
   screener-india <symbol> [--mode consolidated|default] [--tab <tab>] [--json]
+  screener-india --chart <symbol> [--days 365] [--metrics Price,DMA50,DMA200,Volume]
+  screener-india --schedule <symbol> --parent <item> --section <quarters|profit-loss|balance-sheet|cash-flow>
   screener-india --compare <SYM1,SYM2,...> [--mode consolidated|default]
   screener-india --search <query> [--limit 10]
   screener-india --query "<formula>" [--limit 50] [--page 1]
   screener-india --sectors
+  screener-india --sector <slug> [--limit 50] [--page 1]
+  screener-india --screens [--page 1]
 
 Options:
   --mode <mode>     "consolidated" (default) or "default" (standalone)
@@ -69,6 +73,44 @@ async function main(): Promise<void> {
 
   if (args.includes("--sectors")) {
     const res = await client.listSectors();
+    console.log(JSON.stringify(asJson ? res : res.data, null, 2));
+    return;
+  }
+
+  const sectorSlug = getArg(args, "--sector");
+  if (sectorSlug) {
+    const page = Number(getArg(args, "--page") ?? 1);
+    const limit = Number(getArg(args, "--limit") ?? 50);
+    const res = await client.getSectorData(sectorSlug, { page, limit });
+    console.log(JSON.stringify(asJson ? res : res.data, null, 2));
+    return;
+  }
+
+  if (args.includes("--screens")) {
+    const page = Number(getArg(args, "--page") ?? 1);
+    const res = await client.listScreens({ page });
+    console.log(JSON.stringify(asJson ? res : res.data, null, 2));
+    return;
+  }
+
+  const chartSymbol = getArg(args, "--chart");
+  if (chartSymbol) {
+    const days = Number(getArg(args, "--days") ?? 365);
+    const metricsRaw = getArg(args, "--metrics");
+    const metrics = metricsRaw ? metricsRaw.split(",").map((m) => m.trim()).filter(Boolean) : undefined;
+    const res = await client.getCompanyChart(chartSymbol, { days, metrics: metrics as ChartOptions["metrics"], mode });
+    console.log(JSON.stringify(asJson ? res : res.data, null, 2));
+    return;
+  }
+
+  const scheduleSymbol = getArg(args, "--schedule");
+  if (scheduleSymbol) {
+    const parent = getArg(args, "--parent");
+    const section = getArg(args, "--section") as "quarters" | "profit-loss" | "balance-sheet" | "cash-flow" | undefined;
+    if (!parent || !section) {
+      throw new Error("--schedule requires --parent <item> and --section <quarters|profit-loss|balance-sheet|cash-flow>");
+    }
+    const res = await client.getSchedule(scheduleSymbol, { parent, section, mode });
     console.log(JSON.stringify(asJson ? res : res.data, null, 2));
     return;
   }
