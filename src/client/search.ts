@@ -7,14 +7,14 @@ export abstract class SearchClient extends ScreenClient {
    * Returns real company names (not just symbols like the old sitemap approach).
    */
   async searchCompanies(query: string, limit = 10): Promise<ApiResponse<SearchResult[]>> {
-    const apiUrl = `${this.config.baseUrl}/api/company/search/?q=${encodeURIComponent(query)}&limit=${limit}`;
+    const apiUrl = `${this.config.baseUrl}/api/company/search/?q=${encodeURIComponent(query)}`;
     const items = await this.fetchJson<Array<{ id: number; name: string; url: string }>>(
       apiUrl,
       "search",
     );
 
     const list = Array.isArray(items) ? items : [];
-    const results: SearchResult[] = list.slice(0, limit).map((item) => {
+    const results: SearchResult[] = list.slice(0, Math.max(0, limit)).map((item) => {
       const match = item.url?.match(/\/company\/([^/]+)\//);
       const symbol = match?.[1] ?? item.name;
       return {

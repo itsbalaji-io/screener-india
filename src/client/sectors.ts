@@ -1,6 +1,10 @@
-import type { SectorItem, SectorData, SectorDataOptions, ApiResponse } from "../types.js";
+import type { SectorItem, SectorData, SectorDataOptions, TableRow, ApiResponse } from "../types.js";
+import { mapWithConcurrency } from "../utils/concurrency.js";
 import { parseHtml, parseSectorLinks, parseDataTable, parsePagination } from "../utils/parser.js";
 import { CompanyClient } from "./company.js";
+
+const DEFAULT_MAX_PAGES = 20;
+const PAGE_FETCH_CONCURRENCY = 3;
 
 export abstract class SectorClient extends CompanyClient {
   /**
@@ -17,16 +21,16 @@ export abstract class SectorClient extends CompanyClient {
 
   /**
    * Fetch companies in a sector with optional pagination.
-   * Pass `includeAllPages: true` to auto-fetch every page.
+   * Pass `includeAllPages: true` to auto-fetch every page (capped by `maxPages`, default 20).
    */
   async getSectorData(
     sector: string,
-    options: SectorDataOptions = {},
+    options: SectorDataOptions & { maxPages?: number } = {},
   ): Promise<ApiResponse<SectorData>> {
-    const { page = 1, limit = 50, includeAllPages = false } = options;
+    const { page = 1, limit = 50, includeAllPages = false, maxPages = DEFAULT_MAX_PAGES } = options;
 
     if (includeAllPages) {
-      return this._getAllSectorPages(sector, limit);
+      return this._getAllSectorPages(sector, limit, maxPages);
     }
 
     const url = `${this.config.baseUrl}/market/${sector}/?limit=${limit}&page=${page}`;
@@ -45,18 +49,33 @@ export abstract class SectorClient extends CompanyClient {
   private async _getAllSectorPages(
     sector: string,
     limit: number,
+    maxPages = DEFAULT_MAX_PAGES,
   ): Promise<ApiResponse<SectorData>> {
     const first = await this.getSectorData(sector, { page: 1, limit });
     const allRows = [...first.data.rows];
     const warnings: string[] = [];
 
-    for (let p = 2; p <= first.data.totalPages; p++) {
+    const cappedMaxPages = Number.isNaN(maxPages)
+      ? DEFAULT_MAX_PAGES
+      : Math.max(1, Math.floor(maxPages));
+    const lastPage = Math.min(first.data.totalPages, cappedMaxPages);
+    const pages = Array.from({ length: Math.max(0, lastPage - 1) }, (_, i) => i + 2);
+
+    const pageResults = await mapWithConcurrency(pages, PAGE_FETCH_CONCURRENCY, async (p) => {
       try {
         const page = await this.getSectorData(sector, { page: p, limit });
-        allRows.push(...page.data.rows);
+        return { rows: page.data.rows, warning: undefined };
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
-        warnings.push(`Failed to fetch page ${p}: ${msg}`);
+        return { rows: [] as TableRow[], warning: `Failed to fetch page ${p}: ${msg}` };
+      }
+    });
+
+    for (const result of pageResults) {
+      if (result.warning) {
+        warnings.push(result.warning);
+      } else {
+        allRows.push(...result.rows);
       }
     }
 

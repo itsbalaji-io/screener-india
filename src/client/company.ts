@@ -26,6 +26,8 @@ import {
 import { BaseClient } from "./base.js";
 
 export abstract class CompanyClient extends BaseClient {
+  protected readonly idCache = new Map<string, { companyId: number; warehouseId?: number }>();
+
   /**
    * Fetch full company snapshot — ratios, financials, analysis, peers, documents.
    */
@@ -33,7 +35,18 @@ export abstract class CompanyClient extends BaseClient {
     symbol: string,
     mode: CompanyMode = "consolidated",
   ): Promise<ApiResponse<CompanyData>> {
+    const upperSymbol = symbol.toUpperCase();
     const url = this.companyUrl(symbol, mode);
+    const parsedCacheKey = this.cacheKey(`companyData:${upperSymbol}:${mode}`);
+    const cached = this.cache.get<CompanyData>(parsedCacheKey);
+    if (cached) {
+      if (cached.companyId && !this.idCache.has(upperSymbol)) {
+        this.idCache.set(upperSymbol, { companyId: cached.companyId });
+      }
+      const warnings = cached.name ? [] : ["Could not parse company name"];
+      return { data: cached, meta: this.meta(url), warnings };
+    }
+
     const html = await this.fetchHtml(url, "company");
     const root = parseHtml(html);
     const warnings: string[] = [];
@@ -41,7 +54,7 @@ export abstract class CompanyClient extends BaseClient {
     const data: CompanyData = {
       companyId: parseCompanyId(root),
       name: parseTitle(root),
-      symbol: symbol.toUpperCase(),
+      symbol: upperSymbol,
       mode,
       topRatios: parseTopRatios(root),
       quarters: parseTable(root.querySelector("section#quarters")),
@@ -58,6 +71,15 @@ export abstract class CompanyClient extends BaseClient {
 
     if (!data.name) warnings.push("Could not parse company name");
 
+    if (data.companyId) {
+      const existing = this.idCache.get(upperSymbol);
+      this.idCache.set(upperSymbol, {
+        companyId: data.companyId,
+        ...(existing?.warehouseId !== undefined ? { warehouseId: existing.warehouseId } : {}),
+      });
+    }
+    this.cache.set(parsedCacheKey, data);
+
     return { data, meta: this.meta(url), warnings };
   }
 
@@ -69,47 +91,43 @@ export abstract class CompanyClient extends BaseClient {
     tab: CompanyTab,
     mode: CompanyMode = "consolidated",
   ): Promise<ApiResponse<Partial<CompanyData>>> {
-    const url = this.companyUrl(symbol, mode);
-    const html = await this.fetchHtml(url, "company");
-    const root = parseHtml(html);
-    const warnings: string[] = [];
-
+    const { data: full, meta } = await this.getCompany(symbol, mode);
     const tabData: Partial<CompanyData> = {
-      symbol: symbol.toUpperCase(),
-      mode,
+      symbol: full.symbol,
+      mode: full.mode,
     };
 
     switch (tab) {
       case "quarters":
-        tabData.quarters = parseTable(root.querySelector("section#quarters"));
+        tabData.quarters = full.quarters;
         break;
       case "profit-loss":
-        tabData.profitLoss = parseTable(root.querySelector("section#profit-loss"));
+        tabData.profitLoss = full.profitLoss;
         break;
       case "balance-sheet":
-        tabData.balanceSheet = parseTable(root.querySelector("section#balance-sheet"));
+        tabData.balanceSheet = full.balanceSheet;
         break;
       case "cash-flow":
-        tabData.cashFlow = parseTable(root.querySelector("section#cash-flow"));
+        tabData.cashFlow = full.cashFlow;
         break;
       case "ratios":
-        tabData.ratios = parseTable(root.querySelector("section#ratios"));
+        tabData.ratios = full.ratios;
         break;
       case "shareholding":
-        tabData.shareholding = parseTable(root.querySelector("section#shareholding"));
+        tabData.shareholding = full.shareholding;
         break;
       case "documents":
-        tabData.documents = parseDocuments(root);
+        tabData.documents = full.documents;
         break;
       case "analysis":
-        tabData.analysis = parseAnalysis(root);
+        tabData.analysis = full.analysis;
         break;
       case "peers":
-        tabData.peers = parsePeers(root);
+        tabData.peers = full.peers;
         break;
     }
 
-    return { data: tabData, meta: this.meta(url), warnings };
+    return { data: tabData, meta, warnings: [] };
   }
 
   /**
@@ -211,10 +229,7 @@ export abstract class CompanyClient extends BaseClient {
   /**
    * Fetch expandable financial schedule breakdown for a line item (e.g. Sales, Expenses, Borrowings).
    */
-  async getSchedule(
-    symbol: string,
-    options: ScheduleOptions,
-  ): Promise<ApiResponse<ScheduleData>> {
+  async getSchedule(symbol: string, options: ScheduleOptions): Promise<ApiResponse<ScheduleData>> {
     const { parent, section, mode = "consolidated" } = options;
     const companyId = options.companyId ?? (await this.resolveCompanyId(symbol, mode));
     const params = new URLSearchParams({
@@ -239,13 +254,40 @@ export abstract class CompanyClient extends BaseClient {
     };
   }
 
-  private async resolveCompanyId(symbol: string, mode: CompanyMode): Promise<number> {
+  protected async resolveCompanyId(symbol: string, mode: CompanyMode): Promise<number> {
+    const symKey = symbol.toUpperCase();
+    const cached = this.idCache.get(symKey);
+    if (cached) {
+      return cached.companyId;
+    }
+
+    try {
+      const searchUrl = `${this.config.baseUrl}/api/company/search/?q=${encodeURIComponent(symKey)}`;
+      const items = await this.fetchJson<Array<{ id?: number; name?: string; url?: string }>>(
+        searchUrl,
+        "search",
+      );
+      if (Array.isArray(items)) {
+        const match = items.find((item) => {
+          const urlMatch = item.url?.match(/\/company\/([^/]+)\//i);
+          return urlMatch?.[1]?.toUpperCase() === symKey;
+        });
+        if (match && typeof match.id === "number" && Number.isInteger(match.id) && match.id > 0) {
+          this.idCache.set(symKey, { companyId: match.id });
+          return match.id;
+        }
+      }
+    } catch {
+      // Fall back to company HTML resolution when search lookup fails
+    }
+
     const url = this.companyUrl(symbol, mode);
     const html = await this.fetchHtml(url, "company");
     const id = parseCompanyId(parseHtml(html));
     if (!id) {
       throw new Error(`COMPANY_ID_NOT_FOUND: Could not find data-company-id for ${symbol}`);
     }
+    this.idCache.set(symKey, { companyId: id });
     return id;
   }
 }

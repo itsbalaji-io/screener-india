@@ -33,7 +33,7 @@ Fetch real-time and historical **Indian stock fundamentals**, **NSE/BSE financia
 - [Installation](#installation)
 - [Quick Start](#quick-start)
 - [API Reference](#api-reference)
-  - [getCompany](#getccompany)
+  - [getCompany](#getcompany)
   - [getCompanyTab](#getcompanytab)
   - [getCompanyRaw](#getcompanyraw)
   - [compareCompanies](#comparecompanies)
@@ -42,6 +42,15 @@ Fetch real-time and historical **Indian stock fundamentals**, **NSE/BSE financia
   - [getSectorData](#getsectordata)
   - [listScreens](#listscreens)
   - [getScreenDetails](#getscreendetails)
+  - [runQuery](#runquery)
+  - [getCompanyChart](#getcompanychart)
+  - [getSchedule](#getschedule)
+  - [ExtendedClient Methods](#extendedclient-methods)
+  - [Authentication Helpers (`login` & `setCookies`)](#authentication-helpers-login--setcookies)
+- [CLI](#cli)
+- [MCP Server](#mcp-server)
+- [HTTP Server](#http-server)
+- [Docker Setup](#docker-setup)
 - [Configuration](#configuration)
 - [TypeScript Types](#typescript-types)
 - [Use Cases](#use-cases)
@@ -77,13 +86,13 @@ const client = new ScreenerClient();
 // Get full fundamentals for Reliance Industries
 const { data } = await client.getCompany("RELIANCE");
 
-console.log(data.name);           // "Reliance Industries"
-console.log(data.topRatios);      // Market Cap, P/E, Book Value, Dividend Yield, ...
-console.log(data.profitLoss);     // Annual P&L table
-console.log(data.balanceSheet);   // Balance Sheet
-console.log(data.cashFlow);       // Cash Flow Statement
-console.log(data.ratios);         // Key financial ratios (ROE, ROCE, Debt/Equity, ...)
-console.log(data.peers);          // Peer comparison table
+console.log(data.name); // "Reliance Industries"
+console.log(data.topRatios); // Market Cap, P/E, Book Value, Dividend Yield, ...
+console.log(data.profitLoss); // Annual P&L table
+console.log(data.balanceSheet); // Balance Sheet
+console.log(data.cashFlow); // Cash Flow Statement
+console.log(data.ratios); // Key financial ratios (ROE, ROCE, Debt/Equity, ...)
+console.log(data.peers); // Peer comparison table
 console.log(data.analysis?.pros); // Pros listed on Screener.in
 console.log(data.analysis?.cons); // Cons listed on Screener.in
 ```
@@ -98,28 +107,29 @@ Fetch the complete fundamental snapshot of an Indian stock — top ratios, all f
 
 ```ts
 const { data, meta, warnings } = await client.getCompany(
-  "TCS",           // NSE/BSE symbol
-  "consolidated",  // "consolidated" (default) | "standalone"
+  "TCS", // NSE/BSE symbol
+  "consolidated", // "consolidated" (default) | "default" (standalone)
 );
 ```
 
 **Returns `CompanyData`:**
 
-| Field          | Type              | Description                                             |
-|----------------|-------------------|---------------------------------------------------------|
-| `name`         | `string`          | Company name                                            |
-| `symbol`       | `string`          | NSE/BSE ticker symbol                                   |
-| `mode`         | `CompanyMode`     | `"consolidated"` or `"standalone"`                      |
-| `topRatios`    | `TopRatio[]`      | Market Cap, P/E, Book Value, Dividend Yield, ROE, etc.  |
-| `quarters`     | `FinancialTable`  | Quarterly results (revenue, net profit, EPS)            |
-| `profitLoss`   | `FinancialTable`  | Annual profit & loss statement                          |
-| `balanceSheet` | `FinancialTable`  | Balance sheet (assets, liabilities, equity)             |
-| `cashFlow`     | `FinancialTable`  | Cash flow statement (operating, investing, financing)   |
-| `ratios`       | `FinancialTable`  | Key ratios (ROE, ROCE, Debt/Equity, Asset Turnover)     |
-| `shareholding` | `FinancialTable`  | Promoter / FII / DII / public shareholding pattern      |
-| `documents`    | `DocumentLink[]`  | Annual reports, investor presentations, concall notes   |
-| `analysis`     | `AnalysisData`    | Pros, cons, and description from Screener.in            |
-| `peers`        | `PeerRow[]`       | Peer comparison table                                   |
+| Field          | Type                  | Description                                            |
+| -------------- | --------------------- | ------------------------------------------------------ |
+| `companyId`    | `number \| undefined` | Screener.in numeric company ID                         |
+| `name`         | `string`              | Company name                                           |
+| `symbol`       | `string`              | NSE/BSE ticker symbol                                  |
+| `mode`         | `CompanyMode`         | `"consolidated"` or `"default"` (standalone)           |
+| `topRatios`    | `TopRatio[]`          | Market Cap, P/E, Book Value, Dividend Yield, ROE, etc. |
+| `quarters`     | `FinancialTable`      | Quarterly results (revenue, net profit, EPS)           |
+| `profitLoss`   | `FinancialTable`      | Annual profit & loss statement                         |
+| `balanceSheet` | `FinancialTable`      | Balance sheet (assets, liabilities, equity)            |
+| `cashFlow`     | `FinancialTable`      | Cash flow statement (operating, investing, financing)  |
+| `ratios`       | `FinancialTable`      | Key ratios (ROE, ROCE, Debt/Equity, Asset Turnover)    |
+| `shareholding` | `FinancialTable`      | Promoter / FII / DII / public shareholding pattern     |
+| `documents`    | `DocumentLink[]`      | Annual reports, investor presentations, concall notes  |
+| `analysis`     | `AnalysisData`        | Pros, cons, and description from Screener.in           |
+| `peers`        | `PeerRow[]`           | Peer comparison table                                  |
 
 **Example — fetch HDFC Bank fundamentals:**
 
@@ -148,26 +158,26 @@ Fetch only a specific financial tab — useful when you only need one section an
 
 ```ts
 const { data } = await client.getCompanyTab(
-  "INFY",           // NSE symbol
-  "profit-loss",    // tab name
-  "consolidated",   // mode
+  "INFY", // NSE symbol
+  "profit-loss", // tab name
+  "consolidated", // mode
 );
 console.log(data.profitLoss);
 ```
 
 **Available tabs:**
 
-| Tab              | Data returned                               |
-|------------------|---------------------------------------------|
-| `quarters`       | Quarterly results                           |
-| `profit-loss`    | Annual profit & loss                        |
-| `balance-sheet`  | Balance sheet                               |
-| `cash-flow`      | Cash flow statement                         |
-| `ratios`         | Financial ratios                            |
-| `shareholding`   | Promoter / FII / DII shareholding pattern   |
-| `documents`      | Annual reports and filings                  |
-| `analysis`       | Pros, cons, description                     |
-| `peers`          | Peer comparison                             |
+| Tab             | Data returned                             |
+| --------------- | ----------------------------------------- |
+| `quarters`      | Quarterly results                         |
+| `profit-loss`   | Annual profit & loss                      |
+| `balance-sheet` | Balance sheet                             |
+| `cash-flow`     | Cash flow statement                       |
+| `ratios`        | Financial ratios                          |
+| `shareholding`  | Promoter / FII / DII shareholding pattern |
+| `documents`     | Annual reports and filings                |
+| `analysis`      | Pros, cons, description                   |
+| `peers`         | Peer comparison                           |
 
 ---
 
@@ -177,8 +187,8 @@ Fetch the raw HTML and a list of available section IDs for a company page. Usefu
 
 ```ts
 const { data } = await client.getCompanyRaw("WIPRO");
-console.log(data.html);        // Raw HTML string
-console.log(data.sectionIds);  // ["quarters", "profit-loss", "balance-sheet", ...]
+console.log(data.html); // Raw HTML string
+console.log(data.sectionIds); // ["quarters", "profit-loss", "balance-sheet", ...]
 ```
 
 ---
@@ -204,15 +214,15 @@ for (const co of data) {
 
 **Returns `CompanySummary[]`:**
 
-| Field           | Description                  |
-|-----------------|------------------------------|
-| `symbol`        | NSE/BSE ticker               |
-| `name`          | Company name                 |
-| `marketCap`     | Market capitalisation        |
-| `currentPrice`  | Current stock price          |
-| `pe`            | Price-to-earnings ratio      |
-| `roe`           | Return on equity             |
-| `dividendYield` | Dividend yield (%)           |
+| Field           | Description             |
+| --------------- | ----------------------- |
+| `symbol`        | NSE/BSE ticker          |
+| `name`          | Company name            |
+| `marketCap`     | Market capitalisation   |
+| `currentPrice`  | Current stock price     |
+| `pe`            | Price-to-earnings ratio |
+| `roe`           | Return on equity        |
+| `dividendYield` | Dividend yield (%)      |
 
 ---
 
@@ -302,8 +312,8 @@ Fetch the full list of stocks matching a specific Screener.in screen. Requires a
 
 ```ts
 const { data } = await client.getScreenDetails(
-  23,              // screen ID
-  "undervalued",   // screen slug
+  23, // screen ID
+  "undervalued", // screen slug
   { includeAllPages: true },
 );
 
@@ -313,6 +323,233 @@ console.log(`Columns: ${data.columns.join(", ")}`);
 for (const row of data.rows) {
   console.log(row);
 }
+```
+
+---
+
+### `runQuery`
+
+Run a custom Screener.in formula query directly against `/screen/raw/`.
+
+```ts
+const { data } = await client.runQuery("Market Capitalization > 500 AND Return on equity > 20", {
+  page: 1,
+  limit: 50,
+  includeAllPages: false,
+  sort: "Market Capitalization",
+  order: "desc",
+});
+
+console.log(`Matches: ${data.totalResults}`);
+```
+
+---
+
+### `getCompanyChart`
+
+Fetch historical chart datasets (`Price`, `DMA50`, `DMA200`, `Volume`, `PE`, `Market Cap to Sales`, etc.) for a company.
+
+```ts
+const { data } = await client.getCompanyChart("TCS", {
+  metrics: ["Price", "DMA50", "DMA200", "Volume"],
+  days: 365, // number of days or "max"
+  mode: "consolidated",
+});
+```
+
+---
+
+### `getSchedule`
+
+Fetch an expandable financial schedule breakdown for a specific line item in `quarters`, `profit-loss`, `balance-sheet`, or `cash-flow`.
+
+```ts
+const { data } = await client.getSchedule("TCS", {
+  parent: "Borrowings",
+  section: "balance-sheet",
+  mode: "consolidated",
+});
+```
+
+---
+
+### `ExtendedClient` Methods
+
+`ScreenerClient` inherits all 16 extended methods from `ExtendedClient`:
+
+| Method                         | Signature                                                                                                                   | Description                                                                                                                                                                                 |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `listChartPresets`             | `listChartPresets(): ChartPresetDefinition[]`                                                                               | List all 6 built-in chart presets (`CHART_PRESETS`: `price`, `pe`, `margins`, `ev-ebitda`, `pbv`, `mcap-to-sales`).                                                                         |
+| `getCompanyChartPreset`        | `getCompanyChartPreset(symbol, preset, options?): Promise<ApiResponse<ChartData>>`                                          | Fetch chart datasets using a named `ChartPresetKey` with optional `{ companyId, days, mode }`.                                                                                              |
+| `listScheduleDefinitions`      | `listScheduleDefinitions(section?): ScheduleDefinition[]`                                                                   | List all 13 pre-mapped schedule definitions (`SCHEDULE_BREAKDOWNS`), optionally filtered by `ScheduleSection`.                                                                              |
+| `getScheduleByKey`             | `getScheduleByKey(symbol, key, options?): Promise<ApiResponse<ScheduleData>>`                                               | Fetch an expandable schedule by `ScheduleKey` (e.g. `"bs-borrowings"`, `"pl-expenses"`, `"cf-operating"`).                                                                                  |
+| `getAllSchedules`              | `getAllSchedules(symbol, options?): Promise<ApiResponse<AllSchedulesData>>`                                                 | Fetch multiple (or all 13) schedules for a company (`{ companyId, mode, keys }`), capturing per-key failures in `warnings`.                                                                 |
+| `getInvestorHoldings`          | `getInvestorHoldings(symbol, category, options?): Promise<ApiResponse<ShareholdingDrilldown>>`                              | Fetch investor-level shareholding drilldowns for `"promoters"`, `"foreign_institutions"`, `"domestic_institutions"`, `"government"`, or `"public"` (`period`: `"quarterly"` \| `"yearly"`). |
+| `getAllShareholdingDrilldowns` | `getAllShareholdingDrilldowns(symbol, options?): Promise<ApiResponse<Record<ShareholdingCategory, ShareholdingDrilldown>>>` | Fetch shareholding drilldowns across all 5 investor categories in one call.                                                                                                                 |
+| `getSegmentResults`            | `getSegmentResults(symbol, options?): Promise<ApiResponse<SegmentResultsData>>`                                             | Fetch business/geographic segment results (`section`: `"quarters"` \| `"profit-loss"`, `segtype`: `1` \| `2`).                                                                              |
+| `getRelatedPartyTransactions`  | `getRelatedPartyTransactions(symbol, options?): Promise<ApiResponse<RelatedPartyData>>`                                     | Fetch related-party transactions (`/results/rpt/`), including `requiresLogin` flag when partially gated.                                                                                    |
+| `listPredefinedScreens`        | `listPredefinedScreens(): Promise<ApiResponse<PredefinedScreenItem[]>>`                                                     | List curated predefined screens from `/explore/`.                                                                                                                                           |
+| `searchRatioDefinitions`       | `searchRatioDefinitions(query): Promise<ApiResponse<RatioDefinition[]>>`                                                    | Search Screener.in query ratio definitions and units via `/api/ratio/search/`.                                                                                                              |
+| `getRatioGallery`              | `getRatioGallery(): Promise<ApiResponse<RatioGalleryData>>`                                                                 | Fetch query builder operators and categorized ratio groups from `/ratios/gallery/`.                                                                                                         |
+| `searchHsCodes`                | `searchHsCodes(query): Promise<ApiResponse<HsSearchResult[]>>`                                                              | Search HS trade/commodity codes via `/api/hs/search/`.                                                                                                                                      |
+| `getCategorizedDocuments`      | `getCategorizedDocuments(symbol, mode?): Promise<ApiResponse<CategorizedDocuments>>`                                        | Group company filings into `annualReports`, `creditRatings`, `concalls`, `announcements`, and `other`.                                                                                      |
+| `getQuickRatios`               | `getQuickRatios(symbol, mode?): Promise<ApiResponse<QuickRatioItem[]>>`                                                     | Fetch warehouse quick ratios with parsed `numericValue` and `unit`.                                                                                                                         |
+| `getWarehousePeers`            | `getWarehousePeers(symbol, mode?): Promise<ApiResponse<WarehousePeersData>>`                                                | Fetch the warehouse peer comparison table for a company.                                                                                                                                    |
+
+```ts
+// Example: chart preset, schedules, investor drilldown, and warehouse endpoints
+const peChart = await client.getCompanyChartPreset("TCS", "pe", { days: 1825 });
+const borrowings = await client.getScheduleByKey("TCS", "bs-borrowings");
+const allSchedules = await client.getAllSchedules("TCS", {
+  keys: ["pl-expenses", "bs-borrowings"],
+});
+const promoters = await client.getInvestorHoldings("TCS", "promoters", { period: "quarterly" });
+const allHoldings = await client.getAllShareholdingDrilldowns("TCS");
+const segments = await client.getSegmentResults("TCS", { section: "quarters", segtype: 1 });
+const rpt = await client.getRelatedPartyTransactions("TCS");
+const explore = await client.listPredefinedScreens();
+const ratios = await client.searchRatioDefinitions("Return on equity");
+const gallery = await client.getRatioGallery();
+const hs = await client.searchHsCodes("software");
+const docs = await client.getCategorizedDocuments("TCS");
+const quick = await client.getQuickRatios("TCS");
+const peers = await client.getWarehousePeers("TCS");
+```
+
+---
+
+### Authentication Helpers (`login` & `setCookies`)
+
+Authenticate programmatically or swap session cookies at runtime (automatically clears cached anonymous responses):
+
+```ts
+// Email & password login (stores sessionid + csrftoken)
+await client.login("you@example.com", "your-password");
+
+// Or update session cookies at runtime
+client.setCookies("sessionid=YOUR_SESSION_ID; csrftoken=YOUR_CSRF_TOKEN");
+```
+
+---
+
+## CLI
+
+Install globally or run via `npx` using the `screener-india` binary:
+
+```bash
+# Company snapshot & specific tab
+npx screener-india TCS --mode consolidated --json
+npx screener-india TCS --mode default --tab profit-loss
+
+# Search, compare, and formula queries
+npx screener-india --search "Tata" --limit 5
+npx screener-india --compare TCS,INFY,WIPRO --mode consolidated
+npx screener-india --query "Market Capitalization > 500 AND Return on equity > 20" --limit 25 --page 1
+
+# Sectors and screens
+npx screener-india --sectors
+npx screener-india --sector IN02/IN0201 --limit 50 --page 1
+npx screener-india --screens --page 1
+npx screener-india --predefined-screens
+
+# Charts, schedules, investors, segments, RPT, ratios & HS codes
+npx screener-india --chart TCS --days 365 --metrics Price,DMA50,DMA200,Volume
+npx screener-india --chart TCS --preset pe --days 1825
+npx screener-india --schedule TCS --key bs-borrowings
+npx screener-india --schedule TCS --all-schedules
+npx screener-india --schedule TCS --parent Sales --section profit-loss
+npx screener-india --investors TCS --category promoters --period quarterly
+npx screener-india --segments TCS --section quarters --segtype 1
+npx screener-india --rpt TCS
+npx screener-india --ratios "Market Capitalization"
+npx screener-india --hs "software"
+```
+
+Pass `--cookies "sessionid=..."` or set the `SCREENER_COOKIES` environment variable for gated endpoints.
+
+---
+
+## MCP Server
+
+`screener-india` includes a stdio JSON-RPC 2.0 Model Context Protocol server (`screener-india-mcp`) implementing `initialize`, `tools/list`, and `tools/call` (`protocolVersion: "2024-11-05"`).
+
+**Exposed tools (11):** `get_company`, `get_company_tab`, `compare_companies`, `search_companies`, `run_query`, `list_sectors`, `get_sector_data`, `get_company_chart`, `get_schedule`, `list_screens`, and `get_screen_details`.
+
+**Example MCP client configuration (e.g. Claude Desktop):**
+
+```json
+{
+  "mcpServers": {
+    "screener-india": {
+      "command": "npx",
+      "args": ["-y", "--package=screener-india", "screener-india-mcp"],
+      "env": {
+        "SCREENER_COOKIES": "sessionid=YOUR_SESSION_ID"
+      }
+    }
+  }
+}
+```
+
+---
+
+## HTTP Server
+
+Start the built-in REST API server via `screener-india-server` or `npm run start:server` (defaults to `http://0.0.0.0:3002`):
+
+```bash
+PORT=3002 HOST=0.0.0.0 SCREENER_COOKIES="sessionid=..." npm run start:server
+```
+
+**Environment variables:**
+
+| Variable                   | Default   | Description                                |
+| -------------------------- | --------- | ------------------------------------------ |
+| `PORT`                     | `3002`    | HTTP listening port                        |
+| `HOST`                     | `0.0.0.0` | HTTP bind host                             |
+| `SCREENER_COOKIES`         | `""`      | Optional Screener.in session cookies       |
+| `SCREENER_PROXY_URL`       | `""`      | Optional HTTP/HTTPS proxy URL              |
+| `SCREENER_CACHE_TTL_MS`    | `300000`  | Cache TTL in milliseconds                  |
+| `SCREENER_MIN_INTERVAL_MS` | `200`     | Minimum interval between upstream requests |
+
+**GET Endpoints:**
+
+- `GET /health`
+- `GET /api/search?q=<query>&limit=10`
+- `GET /api/compare?symbols=TCS,INFY&mode=consolidated`
+- `GET /api/query?q=<formula>&page=1&limit=50`
+- `GET /api/sectors`
+- `GET /api/sectors/:slug?page=1&limit=50`
+- `GET /api/screens?page=1&q=<filter>`
+- `GET /api/screens/predefined`
+- `GET /api/screens/:screenId/:slug?page=1&limit=50`
+- `GET /api/ratios/search?q=<query>`
+- `GET /api/ratios/gallery`
+- `GET /api/hs/search?q=<query>`
+- `GET /api/company/:symbol?mode=consolidated`
+- `GET /api/company/:symbol/tab/:tab?mode=consolidated`
+- `GET /api/company/:symbol/chart?days=365&metrics=Price,DMA50&mode=consolidated`
+- `GET /api/company/:symbol/chart/preset/:preset?days=365&mode=consolidated`
+- `GET /api/company/:symbol/schedule?parent=<item>&section=<section>&mode=consolidated`
+- `GET /api/company/:symbol/investors/:category?period=quarterly&mode=consolidated`
+- `GET /api/company/:symbol/segments?section=quarters&segtype=1&mode=consolidated`
+- `GET /api/company/:symbol/rpt?mode=consolidated`
+
+Errors map to `400` (missing params), `401` (`LOGIN_REQUIRED`), `404` (unknown route), `405` (non-GET method), `503` (`BOT_CHALLENGE`), and `500`.
+
+---
+
+## Docker Setup
+
+Run the HTTP server in a container using the included `Dockerfile` and `docker-compose.yml`:
+
+```bash
+# Using Docker Compose (binds 127.0.0.1:3002:3002 with /health check)
+SCREENER_COOKIES="sessionid=..." docker compose up -d
+
+# Or build and run directly
+docker build -t screener-india .
+docker run -d -p 3002:3002 -e SCREENER_COOKIES="sessionid=..." screener-india
 ```
 
 ---
@@ -353,9 +590,20 @@ client.clearCache();
 
 ## TypeScript Types
 
-All types are exported from the package root:
+All constants, helpers, and types are exported from the package root:
 
 ```ts
+import {
+  ScreenerClient,
+  CHART_PRESETS,
+  SCHEDULE_BREAKDOWNS,
+  parseIndianNumber,
+  enrichTopRatios,
+  getMetric,
+  toTimeSeries,
+  toCsv,
+} from "screener-india";
+
 import type {
   ClientConfig,
   CompanyMode,
@@ -364,11 +612,22 @@ import type {
   CompanyRaw,
   CompanySummary,
   TopRatio,
+  NumericTopRatio,
+  ParsedNumber,
+  TimeSeriesPoint,
   FinancialTable,
   TableRow,
   AnalysisData,
   DocumentLink,
   PeerRow,
+  GrowthMetric,
+  GrowthSummary,
+  ChartMetric,
+  ChartOptions,
+  ChartDataset,
+  ChartData,
+  ScheduleOptions,
+  ScheduleData,
   SectorItem,
   SectorData,
   SectorDataOptions,
@@ -376,9 +635,36 @@ import type {
   ScreenDetails,
   ScreenDetailsOptions,
   ListScreensOptions,
+  QueryScreenOptions,
+  QueryScreenResult,
   SearchResult,
   ApiResponse,
   Meta,
+  ChartPresetKey,
+  ChartPresetDefinition,
+  ChartPresetOptions,
+  ScheduleSection,
+  ScheduleKey,
+  ScheduleDefinition,
+  AllSchedulesData,
+  ShareholdingCategory,
+  ShareholdingPeriod,
+  InvestorHolding,
+  ShareholdingDrilldown,
+  ShareholdingDrilldownOptions,
+  SegmentResultsOptions,
+  SegmentResultsData,
+  RelatedPartyTransaction,
+  RelatedPartyData,
+  PredefinedScreenItem,
+  RatioDefinition,
+  RatioGalleryGroup,
+  RatioGalleryData,
+  HsSearchResult,
+  ConcallEntry,
+  CategorizedDocuments,
+  QuickRatioItem,
+  WarehousePeersData,
 } from "screener-india";
 ```
 
@@ -386,9 +672,9 @@ Every `client.*` method returns `Promise<ApiResponse<T>>`:
 
 ```ts
 interface ApiResponse<T> {
-  data: T;       // The parsed payload
-  meta: Meta;    // sourceUrl, fetchedAt, parserVersion
-  warnings: string[];  // Non-fatal parse warnings
+  data: T; // The parsed payload
+  meta: Meta; // sourceUrl, fetchedAt, parserVersion
+  warnings: string[]; // Non-fatal parse warnings
 }
 ```
 
@@ -464,26 +750,24 @@ for (const screen of screens) {
       { "name": "Book Value", "value": "₹330" },
       { "name": "Dividend Yield", "value": "1.5%" },
       { "name": "ROCE", "value": "65.8%" },
-      { "name": "ROE", "value": "53.1%" }
+      { "name": "ROE", "value": "53.1%" },
     ],
     "analysis": {
       "pros": [
         "Company has a good return on equity (ROE) track record: 3 Years ROE 47.9%",
-        "Company has been maintaining a healthy dividend payout"
+        "Company has been maintaining a healthy dividend payout",
       ],
-      "cons": [
-        "Stock is trading at 9.40 times its book value"
-      ],
-      "description": "Tata Consultancy Services is an IT services, consulting and business solutions provider..."
-    }
+      "cons": ["Stock is trading at 9.40 times its book value"],
+      "description": "Tata Consultancy Services is an IT services, consulting and business solutions provider...",
+    },
     // ... profitLoss, balanceSheet, cashFlow, ratios, shareholding, peers, documents
   },
   "meta": {
     "sourceUrl": "https://www.screener.in/company/TCS/consolidated/",
     "fetchedAt": "2026-04-14T10:30:00.000Z",
-    "parserVersion": "1"
+    "parserVersion": "1",
   },
-  "warnings": []
+  "warnings": [],
 }
 ```
 
@@ -504,6 +788,7 @@ The client throttles requests to one per 200 ms by default (`minIntervalMs`). In
 No — the client makes direct HTTP requests to Screener.in, which does not expose CORS headers. Use it in a Node.js server or serverless function.
 
 **What data is available?**
+
 - **Fundamentals:** Market Cap, P/E, EPS, Book Value, Dividend Yield, ROE, ROCE, Debt/Equity, Current Ratio, Quick Ratio
 - **Financials:** Quarterly results, P&L, Balance Sheet, Cash Flow, Key Ratios (10+ years of history)
 - **Shareholding:** Promoter holding, FII, DII, public, government shareholding patterns
@@ -548,10 +833,10 @@ const client = new ScreenerClient({
 
 ## Contributing
 
-Issues and pull requests are welcome at [github.com/sahiljani/screener-india](https://github.com/sahiljani/screener-india).
+Issues and pull requests are welcome at [github.com/itsbalaji-io/screener-india](https://github.com/itsbalaji-io/screener-india).
 
 ```bash
-git clone https://github.com/sahiljani/screener-india.git
+git clone https://github.com/itsbalaji-io/screener-india.git
 cd screener-india
 npm install
 npm run build

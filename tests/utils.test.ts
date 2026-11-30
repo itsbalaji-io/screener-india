@@ -34,8 +34,14 @@ describe("Throttle", () => {
     ]);
 
     assert.equal(timestamps.length, 3);
-    assert.ok(timestamps[1] - timestamps[0] >= 30, `gap 1->2 too small: ${timestamps[1] - timestamps[0]}`);
-    assert.ok(timestamps[2] - timestamps[1] >= 30, `gap 2->3 too small: ${timestamps[2] - timestamps[1]}`);
+    assert.ok(
+      timestamps[1] - timestamps[0] >= 30,
+      `gap 1->2 too small: ${timestamps[1] - timestamps[0]}`,
+    );
+    assert.ok(
+      timestamps[2] - timestamps[1] >= 30,
+      `gap 2->3 too small: ${timestamps[2] - timestamps[1]}`,
+    );
   });
 });
 

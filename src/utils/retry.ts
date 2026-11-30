@@ -1,6 +1,10 @@
 import axios from "axios";
 
-export async function retryWithBackoff<T>(fn: () => Promise<T>, maxRetries: number): Promise<T> {
+export async function retryWithBackoff<T>(
+  fn: () => Promise<T>,
+  maxRetries: number,
+  onRetry?: (attempt: number) => Promise<void> | void,
+): Promise<T> {
   let lastError: unknown;
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
@@ -10,14 +14,20 @@ export async function retryWithBackoff<T>(fn: () => Promise<T>, maxRetries: numb
       if (!shouldRetry(err) || attempt === maxRetries) break;
       const delay = computeDelayMs(err, attempt);
       await sleep(delay);
+      await onRetry?.(attempt + 1);
     }
   }
   throw lastError;
 }
 
 function shouldRetry(err: unknown): boolean {
-  // Never retry login/auth errors — they won't resolve with more attempts
-  if (err instanceof Error && err.message.startsWith("LOGIN_REQUIRED")) return false;
+  // Never retry login/auth or bot-challenge errors — they won't resolve with more attempts
+  if (
+    err instanceof Error &&
+    (err.message.startsWith("LOGIN_REQUIRED") || err.message.startsWith("BOT_CHALLENGE"))
+  ) {
+    return false;
+  }
   if (axios.isAxiosError(err)) {
     const status = err.response?.status;
     return !status || status === 429 || status >= 500;

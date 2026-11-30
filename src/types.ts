@@ -11,6 +11,31 @@ export type CompanyTab =
   | "analysis"
   | "peers";
 
+export interface SessionAuth {
+  /** Cookie header string (e.g. "sessionid=abc; csrftoken=xyz") */
+  cookies?: string;
+  /** Optional CSRF token used for X-CSRFToken on mutating requests */
+  csrfToken?: string;
+  /** Optional additional auth headers applied to requests */
+  headers?: Record<string, string>;
+}
+
+export type SessionProvider =
+  | (() =>
+      | SessionAuth
+      | string
+      | null
+      | undefined
+      | Promise<SessionAuth | string | null | undefined>)
+  | {
+      getSession: () =>
+        | SessionAuth
+        | string
+        | null
+        | undefined
+        | Promise<SessionAuth | string | null | undefined>;
+    };
+
 export interface ClientConfig {
   /** Base URL of screener.in (default: https://www.screener.in) */
   baseUrl?: string;
@@ -39,6 +64,10 @@ export interface ClientConfig {
    * You can also include csrftoken: "sessionid=abc; csrftoken=xyz"
    */
   cookies?: string;
+  /** Optional lazy session provider invoked before requests when no session is loaded */
+  sessionProvider?: SessionProvider;
+  /** Optional path to a JSON or plain-text session cookie file for lazy loading */
+  sessionFilePath?: string;
 }
 
 // --------------- shared response envelope ---------------
@@ -286,13 +315,7 @@ export interface ScreenDetailsOptions {
 
 // --------------- extended public & warehouse endpoints ---------------
 
-export type ChartPresetKey =
-  | "price"
-  | "pe"
-  | "margins"
-  | "ev-ebitda"
-  | "pbv"
-  | "mcap-to-sales";
+export type ChartPresetKey = "price" | "pe" | "margins" | "ev-ebitda" | "pbv" | "mcap-to-sales";
 
 export interface ChartPresetDefinition {
   key: ChartPresetKey;

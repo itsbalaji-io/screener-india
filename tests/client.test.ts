@@ -148,9 +148,7 @@ describe("ScreenerClient", () => {
         "get",
         async () => ({
           data: {
-            datasets: [
-              { metric: "Price", label: "Price on NSE", values: [["2025-01-01", 3500]] },
-            ],
+            datasets: [{ metric: "Price", label: "Price on NSE", values: [["2025-01-01", 3500]] }],
           },
         }),
       );
@@ -210,7 +208,9 @@ describe("ScreenerClient", () => {
         (c as any).http,
         "get",
         async () => ({
-          data: [{ id: 1, name: "Tata Consultancy Services Ltd", url: "/company/TCS/consolidated/" }],
+          data: [
+            { id: 1, name: "Tata Consultancy Services Ltd", url: "/company/TCS/consolidated/" },
+          ],
         }),
       );
       const first = await c.searchCompanies("TCS");
@@ -243,7 +243,10 @@ describe("ScreenerClient", () => {
       );
       await c.login("user@example.com", "secret");
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      assert.equal((c as any).http.defaults.headers.common["Cookie"], "sessionid=sess999; csrftoken=csrf123");
+      assert.equal(
+        (c as any).http.defaults.headers.common["Cookie"],
+        "sessionid=sess999; csrftoken=csrf123",
+      );
       getStub.mock.restore();
       postStub.mock.restore();
     });

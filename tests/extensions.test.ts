@@ -126,15 +126,19 @@ describe("ExtendedClient registries & mocked endpoints", () => {
 
   it("fetches investor holdings drilldown and converts percentages", async () => {
     const client = new ScreenerClient({ minIntervalMs: 0 });
-    mock.method((client as unknown as { http: { get: Function } }).http, "get", async (url: string) => {
-      if (url.includes("/api/3/3365/investors/promoters/quarterly/")) {
-        return {
-          data: { "Tata Sons Private Limited": { "Mar 2025": "71.74" } },
-          request: { res: { responseUrl: url } },
-        };
-      }
-      return { data: SAMPLE_COMPANY_HTML, request: { res: { responseUrl: url } } };
-    });
+    mock.method(
+      (client as unknown as { http: { get: (url: string) => Promise<unknown> } }).http,
+      "get",
+      async (url: string) => {
+        if (url.includes("/api/3/3365/investors/promoters/quarterly/")) {
+          return {
+            data: { "Tata Sons Private Limited": { "Mar 2025": "71.74" } },
+            request: { res: { responseUrl: url } },
+          };
+        }
+        return { data: SAMPLE_COMPANY_HTML, request: { res: { responseUrl: url } } };
+      },
+    );
 
     const res = await client.getInvestorHoldings("TCS", "promoters");
     assert.equal(res.data.companyId, 3365);
@@ -144,18 +148,22 @@ describe("ExtendedClient registries & mocked endpoints", () => {
 
   it("searches ratio definitions and HS codes", async () => {
     const client = new ScreenerClient({ minIntervalMs: 0 });
-    mock.method((client as unknown as { http: { get: Function } }).http, "get", async (url: string) => {
-      if (url.includes("/api/ratio/search/")) {
+    mock.method(
+      (client as unknown as { http: { get: (url: string) => Promise<unknown> } }).http,
+      "get",
+      async (url: string) => {
+        if (url.includes("/api/ratio/search/")) {
+          return {
+            data: [{ name: "Market Capitalization", description: "Mcap", unit: "Rs.Cr." }],
+            request: { res: { responseUrl: url } },
+          };
+        }
         return {
-          data: [{ name: "Market Capitalization", description: "Mcap", unit: "Rs.Cr." }],
+          data: [{ name: "HS-49070030: SOFTWARE", url: "/hs/49070030/chart/" }],
           request: { res: { responseUrl: url } },
         };
-      }
-      return {
-        data: [{ name: "HS-49070030: SOFTWARE", url: "/hs/49070030/chart/" }],
-        request: { res: { responseUrl: url } },
-      };
-    });
+      },
+    );
 
     const ratios = await client.searchRatioDefinitions("Market Capitalization");
     assert.equal(ratios.data[0].unit, "Rs.Cr.");

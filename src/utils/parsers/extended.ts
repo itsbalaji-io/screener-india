@@ -23,21 +23,37 @@ function resolveHref(href: string, baseUrl: string): string {
   return `${baseUrl}${href.startsWith("/") ? "" : "/"}${href}`;
 }
 
-export function parseWarehouseId(root: HTMLElement): number | undefined {
-  const el = root.querySelector("[data-warehouse-id]");
-  const raw = el?.getAttribute("data-warehouse-id");
-  if (raw) {
-    const parsed = Number(raw);
-    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+export function parseWarehouseId(root: HTMLElement, rawHtml?: string): number | undefined {
+  for (const el of root.querySelectorAll("[data-warehouse-id]")) {
+    const raw = el.getAttribute("data-warehouse-id");
+    if (raw) {
+      const parsed = Number(raw);
+      if (Number.isFinite(parsed) && parsed > 0) return parsed;
+    }
   }
-  const html = root.toString();
-  const match =
-    html.match(/data-warehouse-id=["'](\d+)["']/i) ??
-    html.match(/\/alerts\/stock-(\d+)\//i);
-  if (match?.[1]) {
-    const parsed = Number(match[1]);
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+
+  for (const el of root.querySelectorAll(
+    '[href*="/alerts/stock-"], [action*="/alerts/stock-"], [data-url*="/alerts/stock-"]',
+  )) {
+    const attr =
+      el.getAttribute("href") ?? el.getAttribute("action") ?? el.getAttribute("data-url") ?? "";
+    const match = attr.match(/\/alerts\/stock-(\d+)\//i);
+    if (match?.[1]) {
+      const parsed = Number(match[1]);
+      if (Number.isFinite(parsed) && parsed > 0) return parsed;
+    }
   }
+
+  if (rawHtml) {
+    const match =
+      rawHtml.match(/data-warehouse-id=["'](\d+)["']/i) ??
+      rawHtml.match(/\/alerts\/stock-(\d+)\//i);
+    if (match?.[1]) {
+      const parsed = Number(match[1]);
+      return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+    }
+  }
+
   return undefined;
 }
 
@@ -68,13 +84,17 @@ export function parseSegmentResultsTable(root: HTMLElement): FinancialTable {
   return parseHtmlTable(table);
 }
 
-export function parseRelatedPartyTransactions(root: HTMLElement): {
+export function parseRelatedPartyTransactions(
+  root: HTMLElement,
+  rawHtml?: string,
+): {
   requiresLogin: boolean;
   headers: string[];
   transactions: RelatedPartyTransaction[];
 } {
   const requiresLogin =
-    root.toString().includes("Requires Login") || root.querySelector("table.blur") !== null;
+    root.querySelector("table.blur") !== null ||
+    (rawHtml ? rawHtml.includes("Requires Login") : root.text.includes("Requires Login"));
   const table = root.querySelector("table.data-table") ?? root.querySelector("table");
   if (!table) {
     return { requiresLogin, headers: [], transactions: [] };
@@ -98,9 +118,7 @@ export function parseRelatedPartyTransactions(root: HTMLElement): {
     if (small && cells.length <= 2) {
       currentRelationship = cleanText(small) || undefined;
       const full = cleanText(firstCell);
-      currentParty = currentRelationship
-        ? full.replace(currentRelationship, "").trim()
-        : full;
+      currentParty = currentRelationship ? full.replace(currentRelationship, "").trim() : full;
       continue;
     }
 
@@ -172,9 +190,7 @@ export function parseRatioGallery(root: HTMLElement): RatioGalleryData {
     const label = cleanText(btn);
     if (!id) continue;
 
-    const container =
-      root.querySelector(`#${id}`) ??
-      root.querySelector(`[data-group="${id}"]`);
+    const container = root.querySelector(`#${id}`) ?? root.querySelector(`[data-group="${id}"]`);
     const ratios = container
       ? container
           .querySelectorAll("button, a, .ratio-name")
@@ -242,9 +258,17 @@ export function parseCategorizedDocuments(
 
       if (lower.includes("annual") || lower.includes("bseindia.com/bseplus/annualreport")) {
         annualReports.push({ title, url });
-      } else if (lower.includes("rating") || lower.includes("crisil") || lower.includes("icra") || lower.includes("care")) {
+      } else if (
+        lower.includes("rating") ||
+        lower.includes("crisil") ||
+        lower.includes("icra") ||
+        lower.includes("care")
+      ) {
         creditRatings.push({ title, url });
-      } else if (lower.includes("announcement") || lower.includes("bseindia.com/xml-data/corpfiling")) {
+      } else if (
+        lower.includes("announcement") ||
+        lower.includes("bseindia.com/xml-data/corpfiling")
+      ) {
         announcements.push({ title, url });
       } else {
         other.push({ title, url });

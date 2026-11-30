@@ -1,28 +1,33 @@
 export class Throttle {
+  private lastGlobalCallAt = 0;
   private lastCallAt = new Map<string, number>();
-  private chains = new Map<string, Promise<void>>();
+  private chain: Promise<void> = Promise.resolve();
 
   constructor(private readonly defaultIntervalMs: number) {}
 
   async wait(scope = "default", intervalMs?: number): Promise<void> {
     const interval = intervalMs ?? this.defaultIntervalMs;
-    const prev = this.chains.get(scope) ?? Promise.resolve();
+    const prev = this.chain;
 
     const next = prev.then(async () => {
       if (interval <= 0) {
-        this.lastCallAt.set(scope, Date.now());
+        const now = Date.now();
+        this.lastGlobalCallAt = now;
+        this.lastCallAt.set(scope, now);
         return;
       }
-      const last = this.lastCallAt.get(scope) ?? 0;
+      const last = Math.max(this.lastGlobalCallAt, this.lastCallAt.get(scope) ?? 0);
       const elapsed = Date.now() - last;
       if (elapsed < interval) {
         await sleep(interval - elapsed);
       }
-      this.lastCallAt.set(scope, Date.now());
+      const now = Date.now();
+      this.lastGlobalCallAt = now;
+      this.lastCallAt.set(scope, now);
     });
 
     // Keep chain alive even if a waiter rejects downstream
-    this.chains.set(scope, next.catch(() => {}));
+    this.chain = next.catch(() => {});
     return next;
   }
 }

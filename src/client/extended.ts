@@ -209,7 +209,7 @@ export abstract class ExtendedClient extends SearchClient {
     options: { companyId?: number; mode?: CompanyMode; keys?: ScheduleKey[] } = {},
   ): Promise<ApiResponse<AllSchedulesData>> {
     const mode = options.mode ?? "consolidated";
-    const companyId = options.companyId ?? (await this.resolveIds(symbol, mode)).companyId;
+    const companyId = options.companyId ?? (await this.resolveCompanyId(symbol, mode));
     const keys = options.keys ?? (Object.keys(SCHEDULE_BREAKDOWNS) as ScheduleKey[]);
 
     const schedules: Partial<Record<ScheduleKey, ScheduleData>> = {};
@@ -238,7 +238,7 @@ export abstract class ExtendedClient extends SearchClient {
   ): Promise<ApiResponse<ShareholdingDrilldown>> {
     const mode = options.mode ?? "consolidated";
     const period = options.period ?? "quarterly";
-    const companyId = options.companyId ?? (await this.resolveIds(symbol, mode)).companyId;
+    const companyId = options.companyId ?? (await this.resolveCompanyId(symbol, mode));
     const url = `${this.config.baseUrl}/api/3/${companyId}/investors/${category}/${period}/`;
 
     const raw = await this.fetchJson<Record<string, Record<string, string>>>(url, "investors");
@@ -262,7 +262,7 @@ export abstract class ExtendedClient extends SearchClient {
     options: ShareholdingDrilldownOptions = {},
   ): Promise<ApiResponse<Record<ShareholdingCategory, ShareholdingDrilldown>>> {
     const mode = options.mode ?? "consolidated";
-    const companyId = options.companyId ?? (await this.resolveIds(symbol, mode)).companyId;
+    const companyId = options.companyId ?? (await this.resolveCompanyId(symbol, mode));
     const categories: ShareholdingCategory[] = [
       "promoters",
       "foreign_institutions",
@@ -294,7 +294,7 @@ export abstract class ExtendedClient extends SearchClient {
     const mode = options.mode ?? "consolidated";
     const section = options.section ?? "quarters";
     const segtype = options.segtype ?? 1;
-    const companyId = options.companyId ?? (await this.resolveIds(symbol, mode)).companyId;
+    const companyId = options.companyId ?? (await this.resolveCompanyId(symbol, mode));
     const url = `${this.config.baseUrl}/api/segments/${companyId}/${section}/${segtype}/`;
 
     const html = await this.fetchHtml(url, "segments");
@@ -312,12 +312,12 @@ export abstract class ExtendedClient extends SearchClient {
     options: { companyId?: number; mode?: CompanyMode } = {},
   ): Promise<ApiResponse<RelatedPartyData>> {
     const mode = options.mode ?? "consolidated";
-    const companyId = options.companyId ?? (await this.resolveIds(symbol, mode)).companyId;
+    const companyId = options.companyId ?? (await this.resolveCompanyId(symbol, mode));
     const suffix = mode === "consolidated" ? "consolidated/" : "";
     const url = `${this.config.baseUrl}/results/rpt/${companyId}/${suffix}`;
 
     const html = await this.fetchHtml(url, "rpt");
-    const parsed = parseRelatedPartyTransactions(parseHtml(html));
+    const parsed = parseRelatedPartyTransactions(parseHtml(html), html);
 
     return {
       data: {
@@ -449,6 +449,12 @@ export abstract class ExtendedClient extends SearchClient {
     symbol: string,
     mode: CompanyMode,
   ): Promise<{ companyId: number; warehouseId?: number }> {
+    const symKey = symbol.toUpperCase();
+    const cached = this.idCache.get(symKey);
+    if (cached && cached.warehouseId !== undefined) {
+      return cached;
+    }
+
     const url = this.companyUrl(symbol, mode);
     const html = await this.fetchHtml(url, "company");
     const root = parseHtml(html);
@@ -456,7 +462,12 @@ export abstract class ExtendedClient extends SearchClient {
     if (!companyId) {
       throw new Error(`COMPANY_ID_NOT_FOUND: Could not find data-company-id for ${symbol}`);
     }
-    const warehouseId = parseWarehouseId(root);
-    return { companyId, warehouseId };
+    const warehouseId = parseWarehouseId(root, html);
+    const ids: { companyId: number; warehouseId?: number } = {
+      companyId,
+      ...(warehouseId !== undefined ? { warehouseId } : {}),
+    };
+    this.idCache.set(symKey, ids);
+    return ids;
   }
 }

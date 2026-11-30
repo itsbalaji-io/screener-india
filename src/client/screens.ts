@@ -5,10 +5,55 @@ import type {
   ScreenDetailsOptions,
   QueryScreenOptions,
   QueryScreenResult,
+  TableRow,
   ApiResponse,
 } from "../types.js";
+import { mapWithConcurrency } from "../utils/concurrency.js";
 import { parseHtml, parseScreenItems, parseDataTable, parsePagination } from "../utils/parser.js";
 import { SectorClient } from "./sectors.js";
+
+const DEFAULT_MAX_PAGES = 20;
+const PAGE_FETCH_CONCURRENCY = 3;
+
+async function fetchRemainingPages(
+  startPage: number,
+  totalPages: number,
+  maxPages: number,
+  fetchRows: (page: number) => Promise<TableRow[]>,
+): Promise<{ rows: TableRow[]; warnings: string[] }> {
+  const cappedMaxPages = Number.isNaN(maxPages)
+    ? DEFAULT_MAX_PAGES
+    : Math.max(1, Math.floor(maxPages));
+  const lastPage = Math.min(totalPages, startPage + cappedMaxPages - 1);
+  const pages = Array.from(
+    { length: Math.max(0, lastPage - startPage) },
+    (_, i) => startPage + 1 + i,
+  );
+
+  if (pages.length === 0) {
+    return { rows: [], warnings: [] };
+  }
+
+  const results = await mapWithConcurrency(pages, PAGE_FETCH_CONCURRENCY, async (p) => {
+    try {
+      return { rows: await fetchRows(p), warning: undefined };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      return { rows: [] as TableRow[], warning: `Failed to fetch page ${p}: ${msg}` };
+    }
+  });
+
+  const rows: TableRow[] = [];
+  const warnings: string[] = [];
+  for (const result of results) {
+    if (result.warning) {
+      warnings.push(result.warning);
+    } else {
+      rows.push(...result.rows);
+    }
+  }
+  return { rows, warnings };
+}
 
 export abstract class ScreenClient extends SectorClient {
   /**
@@ -71,9 +116,9 @@ export abstract class ScreenClient extends SectorClient {
   async getScreenDetails(
     screenId: number,
     slug: string,
-    options: ScreenDetailsOptions = {},
+    options: ScreenDetailsOptions & { maxPages?: number } = {},
   ): Promise<ApiResponse<ScreenDetails>> {
-    const { page = 1, limit = 50, includeAllPages = false } = options;
+    const { page = 1, limit = 50, includeAllPages = false, maxPages = DEFAULT_MAX_PAGES } = options;
 
     const fetchPage = async (p: number) => {
       const url = `${this.config.baseUrl}/screens/${screenId}/${slug}/?page=${p}&limit=${limit}`;
@@ -89,20 +134,16 @@ export abstract class ScreenClient extends SectorClient {
     const titleEl = root.querySelector("h1, .screen-title, title");
     const title = titleEl?.text.trim().split("|")[0].trim() ?? `Screen #${screenId}`;
 
-    const allRows = rows;
+    const allRows = [...rows];
     const warnings: string[] = [];
 
     if (includeAllPages) {
-      for (let p = page + 1; p <= totalPages; p++) {
-        try {
-          const { root: r } = await fetchPage(p);
-          const { rows: moreRows } = parseDataTable(r);
-          allRows.push(...moreRows);
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err);
-          warnings.push(`Failed to fetch page ${p}: ${msg}`);
-        }
-      }
+      const more = await fetchRemainingPages(page, totalPages, maxPages, async (p) => {
+        const { root: r } = await fetchPage(p);
+        return parseDataTable(r).rows;
+      });
+      allRows.push(...more.rows);
+      warnings.push(...more.warnings);
     }
 
     return {
@@ -117,9 +158,16 @@ export abstract class ScreenClient extends SectorClient {
    */
   async runQuery(
     query: string,
-    options: QueryScreenOptions = {},
+    options: QueryScreenOptions & { maxPages?: number } = {},
   ): Promise<ApiResponse<QueryScreenResult>> {
-    const { page = 1, limit = 50, includeAllPages = false, sort, order = "desc" } = options;
+    const {
+      page = 1,
+      limit = 50,
+      includeAllPages = false,
+      maxPages = DEFAULT_MAX_PAGES,
+      sort,
+      order = "desc",
+    } = options;
 
     const buildUrl = (p: number) => {
       const params = new URLSearchParams({
@@ -143,16 +191,12 @@ export abstract class ScreenClient extends SectorClient {
     const warnings: string[] = [];
 
     if (includeAllPages) {
-      for (let p = page + 1; p <= totalPages; p++) {
-        try {
-          const root = parseHtml(await this.fetchHtml(buildUrl(p), "screens"));
-          const { rows: moreRows } = parseDataTable(root);
-          allRows.push(...moreRows);
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err);
-          warnings.push(`Failed to fetch page ${p}: ${msg}`);
-        }
-      }
+      const more = await fetchRemainingPages(page, totalPages, maxPages, async (p) => {
+        const root = parseHtml(await this.fetchHtml(buildUrl(p), "screens"));
+        return parseDataTable(root).rows;
+      });
+      allRows.push(...more.rows);
+      warnings.push(...more.warnings);
     }
 
     return {

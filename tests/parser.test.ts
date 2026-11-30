@@ -188,7 +188,9 @@ describe("parseTable", () => {
   });
 
   it("preserves hyphenated company names from h1", () => {
-    const root = parseHtml("<html><head><title>A-1 Acid Ltd | Screener</title></head><body><h1>A-1 Acid Ltd</h1></body></html>");
+    const root = parseHtml(
+      "<html><head><title>A-1 Acid Ltd | Screener</title></head><body><h1>A-1 Acid Ltd</h1></body></html>",
+    );
     assert.equal(parseTitle(root), "A-1 Acid Ltd");
   });
 });

@@ -278,9 +278,7 @@ export function parseGrowthSummary(root: HTMLElement): GrowthSummary | undefined
   const summary: GrowthSummary = {};
 
   for (const table of tables) {
-    const heading = normalizeCell(
-      table.querySelector("th")?.text ?? "",
-    ).toLowerCase();
+    const heading = normalizeCell(table.querySelector("th")?.text ?? "").toLowerCase();
     const values: Record<string, string> = {};
 
     table.querySelectorAll("tbody tr, tr").forEach((tr) => {
