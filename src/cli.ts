@@ -95,7 +95,14 @@ async function main(): Promise<void> {
 
   const chartSymbol = getArg(args, "--chart");
   if (chartSymbol) {
-    const days = Number(getArg(args, "--days") ?? 365);
+    const daysRaw = getArg(args, "--days") ?? "365";
+    const days = daysRaw === "max" ? "max" : Number(daysRaw);
+    const preset = getArg(args, "--preset") as import("./types.js").ChartPresetKey | undefined;
+    if (preset) {
+      const res = await client.getCompanyChartPreset(chartSymbol, preset, { days, mode });
+      console.log(JSON.stringify(asJson ? res : res.data, null, 2));
+      return;
+    }
     const metricsRaw = getArg(args, "--metrics");
     const metrics = metricsRaw ? metricsRaw.split(",").map((m) => m.trim()).filter(Boolean) : undefined;
     const res = await client.getCompanyChart(chartSymbol, { days, metrics: metrics as ChartOptions["metrics"], mode });
@@ -105,12 +112,68 @@ async function main(): Promise<void> {
 
   const scheduleSymbol = getArg(args, "--schedule");
   if (scheduleSymbol) {
+    const key = getArg(args, "--key") as import("./types.js").ScheduleKey | undefined;
+    if (args.includes("--all-schedules")) {
+      const res = await client.getAllSchedules(scheduleSymbol, { mode });
+      console.log(JSON.stringify(asJson ? res : res.data, null, 2));
+      return;
+    }
+    if (key) {
+      const res = await client.getScheduleByKey(scheduleSymbol, key, { mode });
+      console.log(JSON.stringify(asJson ? res : res.data, null, 2));
+      return;
+    }
     const parent = getArg(args, "--parent");
     const section = getArg(args, "--section") as "quarters" | "profit-loss" | "balance-sheet" | "cash-flow" | undefined;
     if (!parent || !section) {
-      throw new Error("--schedule requires --parent <item> and --section <quarters|profit-loss|balance-sheet|cash-flow>");
+      throw new Error("--schedule requires --key <key> | --all-schedules | (--parent <item> and --section <quarters|profit-loss|balance-sheet|cash-flow>)");
     }
     const res = await client.getSchedule(scheduleSymbol, { parent, section, mode });
+    console.log(JSON.stringify(asJson ? res : res.data, null, 2));
+    return;
+  }
+
+  const investorsSymbol = getArg(args, "--investors");
+  if (investorsSymbol) {
+    const category = (getArg(args, "--category") ?? "promoters") as import("./types.js").ShareholdingCategory;
+    const period = (getArg(args, "--period") ?? "quarterly") as import("./types.js").ShareholdingPeriod;
+    const res = await client.getInvestorHoldings(investorsSymbol, category, { period, mode });
+    console.log(JSON.stringify(asJson ? res : res.data, null, 2));
+    return;
+  }
+
+  const segmentsSymbol = getArg(args, "--segments");
+  if (segmentsSymbol) {
+    const section = (getArg(args, "--section") ?? "quarters") as "quarters" | "profit-loss";
+    const segtype = Number(getArg(args, "--segtype") ?? 1) as 1 | 2;
+    const res = await client.getSegmentResults(segmentsSymbol, { section, segtype, mode });
+    console.log(JSON.stringify(asJson ? res : res.data, null, 2));
+    return;
+  }
+
+  const rptSymbol = getArg(args, "--rpt");
+  if (rptSymbol) {
+    const res = await client.getRelatedPartyTransactions(rptSymbol, { mode });
+    console.log(JSON.stringify(asJson ? res : res.data, null, 2));
+    return;
+  }
+
+  if (args.includes("--predefined-screens")) {
+    const res = await client.listPredefinedScreens();
+    console.log(JSON.stringify(asJson ? res : res.data, null, 2));
+    return;
+  }
+
+  const ratioSearch = getArg(args, "--ratios");
+  if (ratioSearch) {
+    const res = await client.searchRatioDefinitions(ratioSearch);
+    console.log(JSON.stringify(asJson ? res : res.data, null, 2));
+    return;
+  }
+
+  const hsSearch = getArg(args, "--hs");
+  if (hsSearch) {
+    const res = await client.searchHsCodes(hsSearch);
     console.log(JSON.stringify(asJson ? res : res.data, null, 2));
     return;
   }

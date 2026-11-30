@@ -1,4 +1,5 @@
 export { ScreenerClient } from "./client.js";
+export { CHART_PRESETS, SCHEDULE_BREAKDOWNS } from "./client/extended.js";
 export { parseIndianNumber, enrichTopRatios } from "./utils/numbers.js";
 export { getMetric, toTimeSeries, toCsv } from "./utils/table.js";
 export type {
@@ -37,4 +38,29 @@ export type {
   SearchResult,
   ApiResponse,
   Meta,
+  ChartPresetKey,
+  ChartPresetDefinition,
+  ChartPresetOptions,
+  ScheduleSection,
+  ScheduleKey,
+  ScheduleDefinition,
+  AllSchedulesData,
+  ShareholdingCategory,
+  ShareholdingPeriod,
+  InvestorHolding,
+  ShareholdingDrilldown,
+  ShareholdingDrilldownOptions,
+  SegmentResultsOptions,
+  SegmentResultsData,
+  RelatedPartyTransaction,
+  RelatedPartyData,
+  PredefinedScreenItem,
+  RatioDefinition,
+  RatioGalleryGroup,
+  RatioGalleryData,
+  HsSearchResult,
+  ConcallEntry,
+  CategorizedDocuments,
+  QuickRatioItem,
+  WarehousePeersData,
 } from "./types.js";

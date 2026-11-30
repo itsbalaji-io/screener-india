@@ -283,3 +283,172 @@ export interface ScreenDetailsOptions {
   limit?: number;
   includeAllPages?: boolean;
 }
+
+// --------------- extended public & warehouse endpoints ---------------
+
+export type ChartPresetKey =
+  | "price"
+  | "pe"
+  | "margins"
+  | "ev-ebitda"
+  | "pbv"
+  | "mcap-to-sales";
+
+export interface ChartPresetDefinition {
+  key: ChartPresetKey;
+  label: string;
+  metrics: string[];
+  defaultDays: number | "max";
+}
+
+export interface ChartPresetOptions {
+  companyId?: number;
+  days?: number | "max";
+  mode?: CompanyMode;
+}
+
+export type ScheduleSection = "quarters" | "profit-loss" | "balance-sheet" | "cash-flow";
+
+export type ScheduleKey =
+  | "q-expenses"
+  | "q-other-income"
+  | "q-net-profit"
+  | "pl-expenses"
+  | "pl-other-income"
+  | "pl-net-profit"
+  | "bs-borrowings"
+  | "bs-other-liabilities"
+  | "bs-fixed-assets"
+  | "bs-other-assets"
+  | "cf-operating"
+  | "cf-investing"
+  | "cf-financing";
+
+export interface ScheduleDefinition {
+  key: ScheduleKey;
+  section: ScheduleSection;
+  parent: string;
+  label: string;
+}
+
+export interface AllSchedulesData {
+  symbol: string;
+  companyId: number;
+  mode: CompanyMode;
+  schedules: Partial<Record<ScheduleKey, ScheduleData>>;
+}
+
+export type ShareholdingCategory =
+  | "promoters"
+  | "foreign_institutions"
+  | "domestic_institutions"
+  | "government"
+  | "public";
+
+export type ShareholdingPeriod = "quarterly" | "yearly";
+
+export interface InvestorHolding {
+  name: string;
+  percentages: Record<string, string>;
+  numericPercentages: Record<string, number | null>;
+}
+
+export interface ShareholdingDrilldown {
+  symbol: string;
+  companyId: number;
+  category: ShareholdingCategory;
+  period: ShareholdingPeriod;
+  investors: InvestorHolding[];
+}
+
+export interface ShareholdingDrilldownOptions {
+  companyId?: number;
+  period?: ShareholdingPeriod;
+  mode?: CompanyMode;
+}
+
+export interface SegmentResultsOptions {
+  companyId?: number;
+  section?: "quarters" | "profit-loss";
+  segtype?: 1 | 2;
+  mode?: CompanyMode;
+}
+
+export interface SegmentResultsData {
+  symbol: string;
+  companyId: number;
+  section: "quarters" | "profit-loss";
+  segtype: 1 | 2;
+  table: FinancialTable;
+}
+
+export interface RelatedPartyTransaction {
+  party: string;
+  relationship?: string;
+  values: Record<string, string>;
+}
+
+export interface RelatedPartyData {
+  symbol: string;
+  companyId: number;
+  mode: CompanyMode;
+  requiresLogin: boolean;
+  headers: string[];
+  transactions: RelatedPartyTransaction[];
+}
+
+export interface PredefinedScreenItem extends ScreenItem {
+  category?: string;
+}
+
+export interface RatioDefinition {
+  name: string;
+  description: string;
+  unit: string;
+}
+
+export interface RatioGalleryGroup {
+  id: string;
+  label: string;
+  ratios: string[];
+}
+
+export interface RatioGalleryData {
+  operators: string[];
+  groups: RatioGalleryGroup[];
+}
+
+export interface HsSearchResult {
+  name: string;
+  code: string;
+  url: string;
+}
+
+export interface ConcallEntry {
+  period: string;
+  transcriptUrl?: string;
+  notesUrl?: string;
+  pptUrl?: string;
+  recordingUrl?: string;
+}
+
+export interface CategorizedDocuments {
+  annualReports: DocumentLink[];
+  creditRatings: DocumentLink[];
+  concalls: ConcallEntry[];
+  announcements: DocumentLink[];
+  other: DocumentLink[];
+}
+
+export interface QuickRatioItem {
+  name: string;
+  value: string;
+  numericValue: number | null;
+  unit: string | null;
+}
+
+export interface WarehousePeersData {
+  symbol: string;
+  warehouseId: number;
+  table: FinancialTable;
+}

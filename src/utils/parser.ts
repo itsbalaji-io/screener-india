@@ -306,3 +306,15 @@ export function parseGrowthSummary(root: HTMLElement): GrowthSummary | undefined
 
   return Object.keys(summary).length > 0 ? summary : undefined;
 }
+
+export {
+  parseWarehouseId,
+  parseHtmlTable,
+  parseSegmentResultsTable,
+  parseRelatedPartyTransactions,
+  parsePredefinedScreens,
+  parseRatioGallery,
+  parseCategorizedDocuments,
+  parseQuickRatiosHtml,
+  parseWarehousePeersHtml,
+} from "./parsers/extended.js";

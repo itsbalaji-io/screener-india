@@ -107,6 +107,20 @@ export abstract class BaseClient {
     this.cache.clear();
   }
 
+  /**
+   * Update session cookies at runtime (e.g. from an external session provider)
+   * and clear cached responses so authenticated views are not shadowed by anonymous cache.
+   */
+  setCookies(cookies: string): void {
+    this.config.cookies = cookies;
+    if (cookies) {
+      this.http.defaults.headers.common["Cookie"] = cookies;
+    } else {
+      delete this.http.defaults.headers.common["Cookie"];
+    }
+    this.cache.clear();
+  }
+
   protected cacheKey(url: string): string {
     return crypto.createHash("sha256").update(url).digest("hex");
   }

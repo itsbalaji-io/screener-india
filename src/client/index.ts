@@ -1,5 +1,5 @@
 import type { ClientConfig } from "../types.js";
-import { SearchClient } from "./search.js";
+import { ExtendedClient } from "./extended.js";
 
 /**
  * ScreenerClient — scrapes screener.in for Indian stock market data.
@@ -15,7 +15,7 @@ import { SearchClient } from "./search.js";
  * const client = new ScreenerClient({ cookies: "sessionid=YOUR_SESSION_ID" });
  * ```
  */
-export class ScreenerClient extends SearchClient {
+export class ScreenerClient extends ExtendedClient {
   constructor(config: ClientConfig = {}) {
     super(config);
   }
